@@ -1,0 +1,99 @@
+{
+  "title": "设置",
+  "open": "打开设置",
+  "options": {
+    "title": "选项",
+    "allSettings": "全部设置"
+  },
+  "intro": "为每个地区配置 AIC 工业计划、设备上限与原料速率。在下方选择要配置的地区；开关用于将地区加入或移出你的清单。",
+  "regions": {
+    "configuringLabel": "正在配置",
+    "yourRegions": "你的地区",
+    "notInRoster": "未加入清单",
+    "factoryMarker": "工厂"
+  },
+  "region": {
+    "label": "当前工厂地区",
+    "picker": {
+      "placeholder": "选择地区",
+      "ariaLabel": "选择当前工厂地区"
+    },
+    "toast": {
+      "switchedToFallback": "已切换至 {{name}} 工厂。"
+    }
+  },
+  "tabs": {
+    "plan": "工业计划",
+    "limits": "上限",
+    "raws": "资源",
+    "structures": "结构物",
+    "metastorage": "超库存传输"
+  },
+  "status": {
+    "researched": "已研究 {{done}} / {{total}}",
+    "customized": "已自定义 {{n}}",
+    "sourced": "已获取 {{done}} / {{total}}",
+    "enabled": "已启用 {{done}} / {{total}}"
+  },
+  "structures": {
+    "indexed": "{{name}} {{n}}",
+    "help": "启用可接入工厂的结构物。",
+    "treats": "处理{{item}}",
+    "produces": "产出{{item}}"
+  },
+  "rawLimits": {
+    "cardTitle": "自然资源",
+    "help": "留空表示使用该地区的最大采矿产量（输入框中的提示值）；没有提示值的资源供应无限。填入数值可覆盖默认值。",
+    "clearAll": "全部清除",
+    "placeholder": "∞",
+    "unitSuffix": "/分钟",
+    "inputAria": "{{name}} 上限（每分钟数量）",
+    "invalidValue": "上限必须为非负数。未保存。"
+  },
+  "aic": {
+    "activateAll": "全部激活",
+    "activateLayer": "激活该层",
+    "expandAll": "全部展开",
+    "collapseAll": "全部折叠",
+    "resetDefaults": "恢复默认",
+    "capDeltaLabel": "上限",
+    "row": {
+      "alwaysAvailable": "始终可用（游戏默认）",
+      "showDescription": "显示说明",
+      "showRecipes": "显示解锁的配方",
+      "unlocksLabel": "解锁",
+      "ariaResearched": "{{name}}，已研究",
+      "ariaAvailable": "{{name}}，可研究",
+      "ariaLocked": "{{name}}，前置未满足",
+      "ariaAlwaysAvailable": "{{name}}，始终可用"
+    },
+    "facilityLimits": {
+      "gameCap": "游戏上限",
+      "customCap": "自定义",
+      "effective": "实际",
+      "resetToBase": "重置为基础上限"
+    },
+    "domain": {
+      "toggleActivate": "激活 {{name}}",
+      "toggleDeactivate": "停用 {{name}}"
+    },
+    "toast": {
+      "activatedGroup_zero": "未激活任何设备",
+      "activatedGroup_one": "已激活 {{primary}} 项设备",
+      "activatedGroup_other": "已激活 {{primary}} 项设备",
+      "activatedGroupWithPrereqs": "已激活 {{primary}} 项设备（含 {{prereqs}} 项前置）",
+      "activatedLayer": "已激活 {{primary}} 项设备",
+      "activatedLayerWithPrereqs": "已激活 {{primary}} 项设备（含 {{prereqs}} 项前置）",
+      "resetDefaults": "已恢复游戏默认。",
+      "resetGroup": "已将该工业计划恢复为默认。",
+      "prereqsRequired": "请先研究前置科技。"
+    }
+  },
+  "metastorage": {
+    "help": "计算器会从本地区的 {{count}} 种可选物品中自动选择要传输的物品，优先选择对方案提升最大的一种。",
+    "cardTitle": "出站传输",
+    "routeLabel": "传输至",
+    "modeAuto": "自动",
+    "modeDisabled": "已禁用"
+  }
+}

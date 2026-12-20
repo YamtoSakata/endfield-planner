@@ -1,0 +1,485 @@
+import { t } from '../i18n'
+import {isLine,junctionMode,corePortLine,outletResource,ports,radius,lineAt,linePath,planPlacement,type Link,type Port} from '../network'
+import { align, screen, screenBox } from './camera'
+import { isDepotLink } from '../depot'
+import { CELL, at, key, size, position, type Camera, type Point, type Building } from '../types'
+import { preview, snapshot } from '../store'
+import { coreSize, isBeltDepot, isCore, items, machines, recipeById } from '../data/database'
+import { placeCore } from '../core'
+import { format } from '../simulation'
+import { drawAnalysis } from './analysis'
+import { drawIcon, drawProducts } from './indicators'
+import { insidePlot, outsideCell } from '../plot'
+import { drawForgeZones, drawPerimeter, drawExternalLinks } from './zones'
+import { splitBox, destinationBlock, placementCheck, type Block } from '../selection'
+
+const images = new Map<string,HTMLImageElement>()
+function imageFor(url:string) {
+  let image = images.get(url)
+  if (!image) {
+    image = new Image()
+    images.set(url,image)
+    image.src = url
+  }
+  return image
+}
+export function bitmap(url:string | undefined, repaint?:()=>void) {
+  if (!url) return
+  const image=imageFor(url)
+  if(!image.complete && repaint) image.onload=image.onerror=repaint
+  if (image.complete && image.naturalWidth) return image
+}
+
+export async function preloadIcons(urls:Set<string>) {
+  await Promise.all([...urls].map(url=>imageFor(url).decode()))
+}
+
+type PrintView={state:ReturnType<typeof snapshot>; width:number; height:number}
+export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point | null, repaint:()=>void, moving?:Point,
+  drag?:{box?:Point;grab?:Point}, print?:PrintView) {
+  const state=print?.state??snapshot()
+  const { buildings, stats, rotation, plot, links, lineCell, tech } = state
+  const analysis=print?null:state.analysis
+  const selected=analysis || print?'':state.selected, tool=analysis || print?'select':state.tool
+  const w = print?.width??ctx.canvas.clientWidth, h = print?.height??ctx.canvas.clientHeight
+  const sizePx = CELL * cam.zoom
+  if(!print) ctx.clearRect(0, 0, w, h)
+  // An unbounded sandbox can span many more cells than the image has pixels.
+  const grid=print?sizePx*Math.max(1,Math.ceil(5/sizePx)):sizePx
+  for (const step of [1, 5]) {
+    ctx.beginPath()
+    for (let x = cam.x % (grid * step); x < w; x += grid * step) {
+      const px = Math.floor(x) + .5
+      ctx.moveTo(px, 0)
+      ctx.lineTo(px, h)
+    }
+    for (let y = cam.y % (grid * step); y < h; y += grid * step) {
+      const py = Math.floor(y) + .5
+      ctx.moveTo(0, py)
+      ctx.lineTo(w, py)
+    }
+    ctx.strokeStyle = step === 1 ? '#78889826' : '#8999aa42'
+    ctx.stroke()
+  }
+  ctx.fillStyle = '#60656a'
+  for (let x = cam.x % (grid*5); x < w; x += grid*5)
+    for (let y = cam.y % (grid*5); y < h; y += grid*5) {
+      ctx.fillRect(x-3, y, 7, 1)
+      ctx.fillRect(x, y-3, 1, 7)
+    }
+
+  const hover=pointer&&{x:Math.floor(pointer.x),y:Math.floor(pointer.y)}
+  const pointed = hover ? at(buildings,hover) : ''
+  const placing=hover && !pointed && machines[tool]
+  const group=tool==='box'?state.group:null
+  const stamp=group && pointer && (drag?.grab || group.mode!=='selected')?destinationBlock(group,pointer,drag?.grab):group?.rejected
+  const check=group && stamp?placementCheck(group,stamp,plot):undefined
+  const plan=placing?planPlacement(buildings,links,hover,{kind:tool,rotation},plot,stats.depot):undefined
+  const error=check?.error??plan?.error
+  const ghost=plan?.result
+  const line=!analysis&&!print&&state.line, start=!analysis&&!print&&state.start
+  ctx.save()
+  align(ctx,cam,{x:.5,y:.5})
+  ctx.scale(sizePx,sizePx)
+  function coverage(p:Point) {
+    ctx.fillStyle='#34d39911'
+    ctx.strokeStyle='#34d39988'
+    ctx.lineWidth=.04
+    ctx.beginPath()
+    ctx.arc(p.x,p.y,radius,0,Math.PI*2)
+    ctx.fill()
+    ctx.stroke()
+  }
+  buildings.forEach((b,id)=>{
+    if(!print && b.kind==='pylon' && stats.covered.has(id)) coverage(position(id))
+  })
+  if(tool==='pylon'&&hover) coverage(hover)
+  ctx.save()
+  ctx.translate(-.5,-.5)
+  buildings.forEach((b,id)=>drawForgeZones(ctx,position(id),b))
+  if(placing) drawForgeZones(ctx,hover,{kind:tool,rotation},true)
+  ctx.restore()
+  function path(points:Point[],color:string,outline='#101214') {
+    ctx.beginPath()
+    ctx.lineJoin='round'
+    for(const p of points) ctx.lineTo(p.x,p.y)
+    ctx.strokeStyle=outline
+    ctx.lineWidth=.48
+    ctx.stroke()
+    ctx.strokeStyle=color
+    ctx.lineWidth=.32
+    ctx.stroke()
+    points.slice(1,-1).forEach((p,i)=>{
+      const next=points[i+2]
+      ctx.save()
+      ctx.translate(p.x,p.y)
+      ctx.rotate(Math.atan2(next.y-p.y,next.x-p.x))
+      ctx.fillStyle='#101214'
+      ctx.beginPath()
+      ctx.moveTo(.12,0)
+      ctx.lineTo(-.08,.12)
+      ctx.lineTo(-.08,-.12)
+      ctx.fill()
+      ctx.restore()
+    })
+  }
+  function drawLink(l:Link,stroke:string,outline?:string) {
+    path(linePath(l),stroke,outline)
+    for(const tip of [l.from,l.to]) {
+      if(tip.id) continue
+      ctx.beginPath()
+      ctx.arc(tip.x,tip.y,tip.out ? .31 : .23,0,Math.PI*2)
+      ctx.fillStyle=tip.out?'#101214':analysis&&!l.reserve?'#ff7285':stroke
+      ctx.fill()
+      ctx.lineWidth=.09
+      ctx.strokeStyle=tip.out?stroke:'#101214'
+      ctx.stroke()
+    }
+  }
+  links.forEach((l,i)=>{
+    const c=stats.constraints[i]
+    const color=l.reserve?(analysis?'#ffc044':'#929ba6'):c.mixed?'#fb7185':l.from.mode==='pipe'?'#38bdf8':'#fbbf24'
+    const invalid=outsideCell(plot,l)
+    const stroke=line===l && !lineCell?'white':color
+    drawLink(l,stroke,invalid?'#ff4458':c.mixed?'#be123c':c.bottleneck?'#f43f5e':undefined)
+    const deleting=tool==='erase' && hover && l.cells.some(p=>p.x===hover.x&&p.y===hover.y)
+    const mark=deleting?hover:line===l?lineCell:null
+    if(mark) {
+      ctx.fillStyle=deleting?'#ff445855':'#ffffff33'
+      ctx.fillRect(mark.x-.5,mark.y-.5,1,1)
+      ctx.strokeStyle=deleting?'#ff4458':'white'
+      ctx.lineWidth=Math.max(.08,1.5/sizePx)
+      ctx.strokeRect(mark.x-.46,mark.y-.46,.92,.92)
+    }
+  })
+  if(isLine(tool) && hover) {
+    const anchor=start??(lineAt(links,hover)?.from.mode===tool?hover:null)
+    if(anchor) {
+      ctx.strokeStyle='#4ade80'
+      ctx.lineWidth=Math.max(.07,1.5/sizePx)
+      ctx.strokeRect(anchor.x-.45,anchor.y-.45,.9,.9)
+    }
+  }
+  if(start&&pointer&&hover) {
+    const result=preview(pointer)
+    if(result?.block) {
+      const tail=result.block.links.find(l=>l.reserve)
+      if(tail) drawLink(tail,'#929ba6')
+    }
+    ctx.globalAlpha=.75
+    if(result) path(linePath(result.line),'#4ade80')
+    else path([start,{x:hover.x,y:start.y},hover],'#f87171')
+  }
+  ctx.restore()
+  function tile(p:Point,b:Building,id='') {
+    const footprint=size(b)
+    const box=screenBox(cam,p,footprint.w,footprint.h)
+    const {x,y}=box
+    let {width,height}=box
+    if (x+width<0 || y+height<0 || x>w || y>h) return
+    const f = machines[b.kind], r = recipeById[b.recipe ?? '']
+    const core=isCore(b.kind)
+    const resource = core?undefined:items[b.resource ?? r?.outputs[0]?.itemId ?? '']
+    const missing=stats.nodeIssues[id]?.some(issue=>issue.kind==='missingOutput')
+    const offline=stats.depot.disconnected.has(id)
+    const invalid=!insidePlot(plot,p,b) || offline || (!id && (stamp?!!error:!ghost))
+    const accent = invalid || tool==='erase' && id===pointed ? '#ff4458' : missing ? '#f87171' :
+      stats.mixed.has(id)?'#fb7185':!id || id===selected || id===pointed ? '#ffba22' :
+      stats.backpressure.has(id)?'#fb923c':core?'#6ee7b7':isDepotLink(b.kind)?'#72d7ec':resource?.color ?? '#90979e'
+    ctx.save()
+    ctx.translate(x+width/2,y+height/2)
+    if (!id) ctx.globalAlpha=.7
+    ctx.fillStyle=offline?'#47232b':core?'#1c3030':isDepotLink(b.kind)?'#162f39':'#25292c'
+    ctx.fillRect(-width/2+2,-height/2+2,width-4,height-4)
+    ctx.strokeStyle=accent
+    ctx.lineWidth=invalid?3:2
+    ctx.strokeRect(-width/2+2,-height/2+2,width-4,height-4)
+    if(core) {
+      ctx.lineWidth=1
+      ctx.strokeStyle='#6ee7b74d'
+      ctx.strokeRect(-width*.39,-height*.39,width*.78,height*.78)
+    }
+    ctx.save()
+    ctx.rotate((b.rotation+cam.angle)*Math.PI/180)
+    ctx.fillStyle=accent
+
+    ctx.textAlign='center'
+    ctx.textBaseline='middle'
+    if (f.role==='belt'||b.kind==='pylon') {
+      if(b.mirrored) ctx.scale(-1,1)
+      ctx.font='bold '+sizePx*.65+'px sans-serif'
+      ctx.fillText(stats.mixed.has(id)?'!':({splitter:'⑂',merger:'⋗',bridge:'╪'} as Record<string,string>)[b.kind]??'ϟ',0,0)
+    }
+    ctx.restore()
+    if (f.role!=='belt'&&b.kind!=='pylon') {
+      // Keep the rate legible when a one-cell-wide depot is rotated.
+      if ((width<=sizePx+1e-6 || isDepotLink(b.kind)) && height>width+1) {
+        ctx.rotate(-Math.PI/2)
+        ;[width,height]=[height,width]
+      }
+      const font = Math.min(16,Math.max(7,12*cam.zoom),height*.33)
+      ctx.textAlign='center'
+      ctx.textBaseline='middle'
+      ctx.font='bold '+font+'px sans-serif'
+      ctx.fillStyle='#f4f4f5'
+      const external = f.role==='source'||f.role==='sink'
+      const asset = f.role==='source' && resource && !f.pipeDepot ? resource : f
+      const image = bitmap(asset.iconUrl,repaint)
+      const compact = height < font*5 && width>height
+      const multiple=r?.outputs.length>1
+      const badge=!!(r || ((f.capacity || f.pipeDepot) && b.resource))
+      const overview=width<65 || height<26
+      const side = Math.min(width*(multiple ? .28 : overview ? .62 : .42),height*(overview ? .78 : .51),core?140:72)
+      const cx = overview ? 0 : compact ? -width/2+side/2+6 : multiple ? -width*.28 : badge ? -width*.09 : 0
+      const cy = compact || overview ? 0 : -height*.18
+      if (image) drawIcon(ctx,image,cx,cy,side)
+      else {
+        ctx.fillStyle=resource?.color ?? accent
+        ctx.beginPath()
+        ctx.arc(cx,cy,side*.3,0,Math.PI*2)
+        ctx.fill()
+      }
+      if(id && badge) {
+        const products=r?Object.keys(stats.nominal[id].outputs):[b.resource!]
+        const active=(r?stats.loads[id]:stats.drawn[id])>0
+        drawProducts(ctx,products,active,width,height,sizePx,url=>bitmap(url,repaint))
+      }
+      if(!overview) {
+        ctx.translate(compact ? side/2 : 0,compact ? 0 : height*.25)
+        const textWidth = Math.max(1,width-14-(compact ? side : 0))
+        const depotName=f.pipeDepot && (f.role==='source'?t('inlet'):t('outlet'))+(f.pipeDepot===2?' ×2':'')
+        ctx.fillStyle='#f4f4f5'
+        ctx.fillText(resource?.name ?? depotName ?? f.name,0,external||r||core ? -font*.65 : 0,core?width*.72:textWidth)
+        ctx.fillStyle=accent
+        if(core) {
+          ctx.fillText('⚡ '+format(b.kind==='pac'?tech.pac:tech.subPac)+(' '+t('kw')),0,font*.65,width*.68)
+        }
+        else if (f.role==='source') ctx.fillText(format(stats.drawn[id]??0)+' / '+format(stats.sourceLimits[id]??0)+(' '+t('unitsMin')),0,font*.65,textWidth)
+        else if (external) ctx.fillText((f.pipeDepot?'↑ ':'↓ ')+format(stats.drawn[id]??0)+t('min'),0,font*.65,textWidth)
+        else if (r) ctx.fillText(missing?t('noOutlet0'):f.name+' · '+format((stats.loads[id]??0)*100)+'%',0,font*.65,textWidth)
+      }
+    }
+    ctx.restore()
+    ctx.save()
+    align(ctx,cam,p)
+    ctx.scale(sizePx,sizePx)
+    if(id&&f.role!=='belt'&&(!stats.covered.has(id)||stats.power>0)&&!isBeltDepot(b.kind)&&!isDepotLink(b.kind)&&b.kind!=='pylon') {
+      ctx.fillStyle='#fb7185'
+      ctx.font='bold .45px sans-serif'
+      ctx.fillText('ϟ',.14,.55)
+    }
+    const transport=f.role==='belt'?junctionMode(key(p),id?links:stamp?.links??ghost?.links??links,tool):'belt'
+    for(const [index,v] of ports(p.x+','+p.y,b,transport).entries()) {
+      ctx.save()
+      ctx.translate(v.x-p.x+.5,v.y-p.y+.5)
+      if(core) {
+        const focused=id && id===selected && state.corePort===index
+        ctx.fillStyle=v.out?(focused?'#ffba2255':'#53452b'):(focused?'#41df9b88':'#234749')
+        ctx.fillRect(-.44,-.44,.88,.88)
+        const item=v.out?outletResource(b,v):stats.constraints[corePortLine(links,v)]?.item
+        const image=item && bitmap(items[item]?.iconUrl,repaint)
+        if(image) {
+          ctx.save()
+          ctx.rotate(-cam.angle*Math.PI/180)
+          drawIcon(ctx,image,0,0,.62)
+          ctx.restore()
+        }
+      }
+      ctx.rotate(v.side*Math.PI/2)
+      ctx.translate(core ? .24 : .36,0)
+      if(!v.out) ctx.rotate(Math.PI)
+      ctx.globalAlpha=isLine(tool)&&tool!==v.mode ? .3:1
+      if(core) ctx.scale(1.55,1.55)
+      ctx.fillStyle=core && !v.out?'#6ee7b7':v.mode==='pipe'?'#38bdf8':'#fbbf24'
+      ctx.strokeStyle='#111'
+      ctx.lineWidth=.04
+      ctx.beginPath()
+      ctx.moveTo(.17,0)
+      ctx.lineTo(-.13,-.17)
+      ctx.lineTo(-.13,.17)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      ctx.restore()
+    }
+    ctx.restore()
+  }
+  buildings.forEach((b,id)=>tile(position(id),b,id))
+  if(plot) {
+    ctx.save()
+    const extent=plot*sizePx
+    const edge=screenBox(cam,{x:0,y:0},plot,plot)
+    ctx.beginPath()
+    ctx.rect(0,0,w,h)
+    ctx.rect(edge.x,edge.y,extent,extent)
+    ctx.fillStyle='#04060999'
+    ctx.fill('evenodd')
+    drawPerimeter(ctx,edge.x,edge.y,extent)
+    drawExternalLinks(ctx,cam,plot)
+    if(hover && isLine(tool) && !insidePlot(plot,hover)) {
+      ctx.strokeStyle='#ff4458'
+      const cell=screenBox(cam,hover,1,1)
+      ctx.strokeRect(cell.x,cell.y,sizePx,sizePx)
+    }
+    ctx.restore()
+  }
+  if(moving) {
+    const valid=placeCore(buildings,links,plot,moving)
+    ctx.save()
+    ctx.strokeStyle=valid?'#6ee7b7':'#ff4458'
+    ctx.fillStyle=ctx.strokeStyle+'33'
+    ctx.lineWidth=3
+    const {x,y}=screenBox(cam,moving,coreSize,coreSize),side=coreSize*sizePx
+    ctx.fillRect(x,y,side,side)
+    ctx.strokeRect(x,y,side,side)
+    ctx.restore()
+  }
+  if(analysis) drawAnalysis(ctx,cam,hover,url=>bitmap(url,repaint))
+  if (placing) tile(hover,ghost?.building??{kind:tool,rotation})
+  function highlight(block:Block,color:string) {
+    ctx.save()
+    align(ctx,cam,{x:0,y:0})
+    ctx.scale(sizePx,sizePx)
+    ctx.strokeStyle=color
+    ctx.fillStyle=color+'24'
+    ctx.lineWidth=2.5/sizePx
+    ctx.lineJoin='round'
+    ctx.beginPath()
+    for(const [id,b] of block.buildings) {
+      const {x,y}=position(id), {w,h}=size(b)
+      ctx.rect(x,y,w,h)
+      ctx.fillRect(x,y,w,h)
+    }
+    // Trace only the outer edges of consecutive selected cells.
+    const cells=new Set(block.links.flatMap(l=>l.cells.map(key)))
+    for(const line of block.links) for(const {x,y} of line.cells) {
+      ctx.fillRect(x,y,1,1)
+      function edge(dx:number,dy:number) {
+        if(cells.has(key({x:x+dx,y:y+dy}))) return
+        const cx=x+.5+dx*.5,cy=y+.5+dy*.5
+        ctx.moveTo(cx+dy*.5,cy-dx*.5)
+        ctx.lineTo(cx-dy*.5,cy+dx*.5)
+      }
+      edge(1,0)
+      edge(-1,0)
+      edge(0,1)
+      edge(0,-1)
+    }
+    ctx.stroke()
+    ctx.restore()
+  }
+  if(tool==='box' && drag?.box && pointer) {
+    const picked=splitBox(state,drag.box,pointer)
+    if(picked) highlight(picked.block,'#ffde55')
+    const a=screen(cam,drag.box),b=screen(cam,pointer)
+    ctx.save()
+    ctx.fillStyle='#ffae192e'
+    ctx.strokeStyle='#ffbd29'
+    ctx.lineWidth=2
+    ctx.fillRect(a.x,a.y,b.x-a.x,b.y-a.y)
+    ctx.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y)
+    ctx.restore()
+  } else if(stamp) {
+    if(group && group.mode!=='paste') {
+      ctx.save()
+      align(ctx,cam,{x:0,y:0})
+      ctx.scale(sizePx,sizePx)
+      ctx.fillStyle='#101316aa'
+      const source=group.original??group.block
+      source.buildings.forEach((b,id)=>{
+        const {x,y}=position(id)
+        ctx.fillRect(x,y,size(b).w,size(b).h)
+      })
+      for(const line of source.links) for(const p of line.cells) ctx.fillRect(p.x,p.y,1,1)
+      ctx.restore()
+    }
+    ctx.save()
+    align(ctx,cam,{x:0,y:0})
+    ctx.scale(sizePx,sizePx)
+    stamp.buildings.forEach((b,id)=>drawForgeZones(ctx,position(id),b,true))
+    ctx.translate(.5,.5)
+    for(const l of stamp.links) drawLink(l,l.from.mode==='pipe'?'#65d6ff':'#ffce57')
+    ctx.restore()
+    stamp.buildings.forEach((b,id)=>tile(position(id),b))
+    highlight(stamp,error?'#ff4458':'#ffde55')
+    if(check?.cells.size) {
+      ctx.save()
+      ctx.fillStyle='#ff253a99'
+      ctx.strokeStyle='#ff4458'
+      ctx.lineWidth=2
+      for(const id of check.cells) {
+        const {x,y,width,height}=screenBox(cam,position(id),1,1)
+        ctx.fillRect(x,y,width,height)
+        ctx.strokeRect(x,y,width,height)
+      }
+      ctx.restore()
+    }
+  } else if(group?.mode==='selected') highlight(group.block,'#ffde55')
+  if(error && pointer) {
+    const p=screen(cam,pointer)
+    ctx.save()
+    ctx.font='600 12px "Segoe UI",sans-serif'
+    const width=Math.min(w-16,ctx.measureText(error).width+22)
+    const x=Math.max(8,Math.min(w-width-8,p.x-width/2))
+    const y=p.y<155?p.y+24:p.y-46
+    ctx.fillStyle='#321b20f5'
+    ctx.fillRect(x,y,width,28)
+    ctx.fillStyle='#ff9da8'
+    ctx.fillText(error,x+11,y+18,width-22)
+    ctx.restore()
+  }
+}
+
+export type ParticleMotion = WeakMap<Port,{item:string; time:number; distance:number; spacing:number; stopped:boolean}>
+
+// Each adjacent pair of points is one cell apart, including the two ports.
+// Density (particles/cell) × speed (cells/s) = rate / 60.
+export function drawParticles(ctx:CanvasRenderingContext2D,cam:Camera,timeMs:number,motion?:ParticleMotion,repaint=()=>{}) {
+  const {links,stats}=snapshot()
+  const scale=CELL*cam.zoom
+  ctx.clearRect(0,0,ctx.canvas.clientWidth,ctx.canvas.clientHeight)
+  ctx.save()
+  align(ctx,cam,{x:.5,y:.5})
+  ctx.scale(scale,scale)
+  ctx.lineWidth=.055
+  ctx.strokeStyle='#101214'
+  links.forEach(({from,cells,to},i)=>{
+    const {item,backedUp}=stats.constraints[i]
+    const belt=from.mode==='belt'
+    const rate=stats.flow[i]/60
+    const last=motion?.get(from)
+    const previous=last?.item===item?last:undefined
+    // Keep only items that were on this belt before it stopped. A new,
+    // empty line or a different material must not inherit that inventory.
+    if(!item || (!rate && (!belt || !previous || !backedUp))) {
+      motion?.delete(from)
+      return
+    }
+    const density=Math.min(belt?1.45:3,Math.sqrt(rate))
+    const length=cells.length+Number(!!to.id)
+    // Integrate elapsed time at the current speed. Changing a preset must not
+    // retroactively apply the new rate to the entire lifetime of the line.
+    const elapsed=previous?.stopped?0:(timeMs-(previous?.time??0))/1000
+    const spacing=rate?1/density:previous!.spacing
+    const distance=((previous?.distance??0)+elapsed*rate*spacing)%spacing
+    motion?.set(from,{item,time:timeMs,distance,spacing,stopped:!rate})
+    const image=belt?bitmap(items[item].iconUrl,repaint):undefined
+    if(belt && !image) return
+    ctx.fillStyle=belt?'#101418ed':items[item].color
+    const margin=belt ? .32 : .28
+    for(let d=distance;d<length-margin;d+=spacing) {
+      if(d<margin) continue
+      const j=Math.floor(d), t=d-j
+      const a=cells[j-1]??from, b=cells[j]??to
+      const x=a.x+(b.x-a.x)*t, y=a.y+(b.y-a.y)*t
+      const {x:px,y:py}=screen(cam,{x:x+.5,y:y+.5})
+      if(px < -scale || px>ctx.canvas.clientWidth+scale || py < -scale || py>ctx.canvas.clientHeight+scale) continue
+      ctx.beginPath()
+      ctx.arc(x,y,belt ? .32 : .115,0,2*Math.PI)
+      ctx.fill()
+      if(image) drawIcon(ctx,image,x,y,.6)
+      else ctx.stroke()
+    }
+  })
+  ctx.restore()
+}

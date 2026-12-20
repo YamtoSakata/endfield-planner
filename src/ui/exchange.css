@@ -1,0 +1,25 @@
+.exchange-actions { display: grid; grid-template-columns: repeat(2,1fr); gap: 5px; margin: 12px 0; }
+#factories .exchange-actions button { min-height: 36px; height: auto; padding: 6px; background: #2b3036; }
+#factories .exchange-actions button:last-of-type { grid-column: 1/-1; color: var(--signal); }
+#factories .exchange-actions button:hover, #exchange button:hover { background: #444950; }
+.exchange-actions [role=alert], #exchange [role=alert] { grid-column: 1/-1; color: #ff939d; }
+#exchange {
+  position: fixed; inset: 0; margin: auto; width: min(520px,94vw); max-height: 90dvh; overflow: auto;
+  border: 1px solid #52565c; border-top: 3px solid var(--signal); background: #191c20;
+  color: #edf2f7; padding: 20px; font: 14px/1.45 "Segoe UI",sans-serif; font-variant-numeric: tabular-nums;
+  user-select: text; overflow-wrap: anywhere;
+}
+#exchange::backdrop { background: #080b0ec9; backdrop-filter: blur(4px); }
+#exchange h2 { display: flex; justify-content: space-between; align-items: center; color: var(--signal); font-size: 18px; font-weight: 700; margin-bottom: 16px; }
+#exchange h3 { font-weight: 650; font-size: 21px; }
+#exchange h4 { font-weight: 650; margin-top: 16px; }
+#exchange p { color: #c4cbd3; margin-top: 6px; }
+#exchange label { display: block; margin-top: 16px; }
+#exchange textarea, #exchange select { width: 100%; background: #101317; border: 1px solid #505961; padding: 10px; margin-top: 8px; }
+#exchange textarea { font: 12px/1.5 monospace; height: 116px; resize: vertical; }
+#exchange button { flex-direction: row; height: 38px; min-width: 32px; padding: 0 10px; background: #31363e; }
+#exchange .primary { color: #141619; background: var(--signal); font-weight: 700; }
+#exchange .primary:hover { background: #ffdb76; }
+.exchange-buttons { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+.exchange-energy { display: flex; flex-wrap: wrap; justify-content: space-between; padding: 12px; margin-top: 14px; gap: 8px; color: #b7c1ce; background: #242a31; font-size: 12px; }
+.exchange-energy b { display: block; font-size: 17px; color: white; }

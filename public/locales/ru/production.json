@@ -1,0 +1,115 @@
+{
+  "belt": {
+    "belts": "лент",
+    "tooltip": "Необходимые выходные транспортерные ленты (вместимость {{belt_rate}} предметов/мин)"
+  },
+  "pipe": {
+    "pipes": "труб",
+    "tooltip": "Необходимые выходные трубы (вместимость {{pipe_rate}} предметов/мин)"
+  },
+  "transport": {
+    "internal": "внутренний"
+  },
+  "recipe": {
+    "inputs": "Входы",
+    "outputs": "Выходы",
+    "time": "Время"
+  },
+  "table": {
+    "headers": {
+      "belts": "Ленты",
+      "count": "Количество",
+      "facility": "Сооружение",
+      "icon": "Значок",
+      "item": "Предмет",
+      "outputRate": "Производство/мин",
+      "power": "Энергия",
+      "rawMaterial": "Сырье",
+      "recipe": "Формула"
+    },
+    "manualRawMaterial": "Сырье (Отмечено вручную)",
+    "markAsRawMaterial": "Пометить как сырье",
+    "noData": "Нет данных",
+    "noRecipe": "Нет формулы",
+    "rawMaterial": "Сырье",
+    "removePin": "Убрать закрепление",
+    "unmarkRawMaterial": "Снять отметку",
+    "bin": {
+      "slots": "{{slots}} слотов",
+      "slotsRaw": "слотов",
+      "buildings": "зданий",
+      "buildingsExplain": "{{n}} зданий, общих для {{m}} формул",
+      "grouped": "сгруппировано",
+      "powerSharedExplain": "Энергия учитывается только в основной строке группы.",
+      "spanning": "Формула распределена по {{count}} вариантам групп:"
+    },
+    "totals": {
+      "buildings": "Всего зданий",
+      "power": "Всего энергии",
+      "ttv": "ОСТ ({{source}})"
+    },
+    "metastorage": {
+      "label": "Межхран. трансфер ({{source}})",
+      "tooltip": "Межхранилищный трансфер",
+      "ttv": "ОСТ",
+      "ttvExplain": "Общая стоимость трансфера за поставку: {{used}} из {{cap}} ({{cost}} за предмет)."
+    }
+  },
+  "tree": {
+    "alsoTarget": "Также является целью",
+    "circularRawMaterial": "Материал циклической зависимости",
+    "circularWarning": "Предупреждение о производственном цикле",
+    "facility": "Сооружение",
+    "facilityCount": "Количество сооружений",
+    "facilityIndex": "Индекс сооружения",
+    "item": "Предмет",
+    "noTarget": "Цель производства не установлена. Пожалуйста, установите цель для просмотра дерева зависимостей.",
+    "partialLoad": "Частичная нагрузка",
+    "power": "Энергия",
+    "powerGeneration": "Выработка энергии",
+    "powerTooltipTitle": "Выработка энергии",
+    "powerDescription": "Сжигается {{rate}} {{item}} в минуту, вырабатывается {{power}} энергии.",
+    "produced": "Произведено",
+    "productionTarget": "Цель производства",
+    "required": "Требуется",
+    "target": "Цель",
+    "targetDescription": "Производить {{rate}} {{item}} в минуту.",
+    "targetRate": "Целевая скорость",
+    "disposal": "Утилизация",
+    "disposalTooltipTitle": "Утилизация отходов",
+    "disposalDescription": "Утилизация {{rate}} {{item}} в минуту.",
+    "pickupPoint": "Точка выдачи",
+    "trueRawMaterial": "Настоящее сырье",
+    "exportImage": "Экспорт изображения",
+    "exportFormat": "Формат",
+    "exportScale": "Масштаб",
+    "exportConfirm": "Экспорт",
+    "multiFormulaGroup": "Многоформульное здание",
+    "runningWith": "Работает совместно с",
+    "groupedBuilding": "Общее здание",
+    "formulas": "формул",
+    "formulasInBin": "Формулы в этом здании",
+    "internal": "Внутренний",
+    "internalItems": "Внутренние предметы (циркулируют)",
+    "innerSlotsUsed": "Внутренние слоты: {{used}}",
+    "portUtilization": "Порты: {{liqIn}}/{{liqInCap}} жидк. вх · {{liqOut}}/{{liqOutCap}} жидк. вых · {{beltOut}}/{{beltOutCap}} лент. вых",
+    "prefillZoneLabel": "Предзагрузка",
+    "prefillItemTooltip": "Требуется предзагрузка при запуске, чтобы цикл заработал",
+    "prefillCardTooltip": "Формулы этого здания образуют цикл. При запуске поместите один из перечисленных предметов во внутренний инвентарь, чтобы цикл начал производство.",
+    "prefillCandidates": "Кандидаты для предзагрузки",
+    "searchNoResults": "Нет совпадений",
+    "searchPlaceholder": "Поиск зданий...",
+    "metastorage": "Межхран. трансфер",
+    "metastorageTooltip": "Доставляется межхранилищным трансфером, без местного производства и без списания со склада источника.",
+    "metastorageSource": "Регион-источник",
+    "metastorageTtvPerItem": "Стоимость трансфера за предмет",
+    "metastorageTtvUsage": "Стоимость за поставку",
+    "gasEnv": "Газовая среда",
+    "gasEnvCreates": "Создаёт",
+    "gasEnvBuffs": "Усиливает",
+    "gasEnvBuffsDetail": "Усиливаемые сооружения (представительное распределение):",
+    "gasEnvDescription": "Сжигает {{rate}} {{item}} в минуту, создавая газовую среду. Сооружения с усиливаемыми формулами должны полностью находиться внутри зоны.",
+    "catalyst": "Катализатор",
+    "catalystItemTooltip": "Расходует {{rate}} катализатора в минуту во время работы. Излишки расходуются впустую."
+  }
+}

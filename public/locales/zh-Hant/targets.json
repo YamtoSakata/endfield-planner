@@ -1,0 +1,20 @@
+{
+  "addTarget": "新增目標",
+  "count": "{{current}} / {{max}}",
+  "fitToLimits": "適配上限",
+  "lockTarget": "鎖定目標，防止被自動調整",
+  "maximize": "在上限內最大化",
+  "maximizeNoLimits": "為該物品的原材料設定上限後即可使用最大化",
+  "maximizeUpToDate": "目前方案下已完成最大化，更改任何內容後可再次使用",
+  "powerEmpty": "無需生產電池。",
+  "powerRowSub": "{{facility}} ×{{count}} · {{power}} 電力",
+  "powerTitle": "電力目標",
+  "powerTotal": "{{power}} 電力",
+  "powerUnavailable": "目前設定下無法生產或傳輸任何電池。",
+  "rateInput": "產量輸入",
+  "rateUnit": "個/分鐘",
+  "removeTarget": "刪除目標",
+  "scrubHint": "水平拖曳以調整，距離越遠變化越快。方向鍵：±1 · Shift：±10 · Alt：±0.1 · Alt+Shift：±0.01",
+  "title": "生產目標",
+  "unlockTarget": "解除鎖定"
+}

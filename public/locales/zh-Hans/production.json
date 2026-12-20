@@ -1,0 +1,115 @@
+{
+  "belt": {
+    "belts": "条传送带",
+    "tooltip": "所需输出传送带（每分钟 {{belt_rate}} 个物品容量）"
+  },
+  "pipe": {
+    "pipes": "条管道",
+    "tooltip": "所需输出管道（每分钟 {{pipe_rate}} 个物品容量）"
+  },
+  "transport": {
+    "internal": "内部流转"
+  },
+  "recipe": {
+    "inputs": "输入",
+    "outputs": "产出",
+    "time": "耗时"
+  },
+  "table": {
+    "headers": {
+      "belts": "传送带",
+      "count": "数量",
+      "facility": "设备",
+      "icon": "图标",
+      "item": "物品",
+      "outputRate": "产量/分",
+      "power": "功耗",
+      "rawMaterial": "原材料",
+      "recipe": "配方"
+    },
+    "manualRawMaterial": "原材料（手动标记）",
+    "markAsRawMaterial": "标记为原材料",
+    "noData": "暂无数据",
+    "noRecipe": "无配方",
+    "rawMaterial": "原材料",
+    "removePin": "取消固定",
+    "unmarkRawMaterial": "取消标记",
+    "bin": {
+      "slots": "{{slots}} 槽位",
+      "slotsRaw": "槽位",
+      "buildings": "座建筑",
+      "buildingsExplain": "{{n}} 座建筑共享 {{m}} 个配方",
+      "grouped": "已组合",
+      "powerSharedExplain": "功耗仅在主行显示。",
+      "spanning": "配方分布于 {{count}} 个组合："
+    },
+    "totals": {
+      "buildings": "建筑总数",
+      "power": "总功耗",
+      "ttv": "传输总值（{{source}}）"
+    },
+    "metastorage": {
+      "label": "超库存传输（{{source}}）",
+      "tooltip": "超库存传输",
+      "ttv": "传输总值",
+      "ttvExplain": "每次配送的传输总值：{{used}} / {{cap}}（每件 {{cost}}）。"
+    }
+  },
+  "tree": {
+    "alsoTarget": "同时也是目标",
+    "circularRawMaterial": "循环依赖原料",
+    "circularWarning": "生产循环警告",
+    "facility": "设备",
+    "facilityCount": "设备数量",
+    "facilityIndex": "设备序号",
+    "item": "物品",
+    "noTarget": "尚未设置生产目标。请设置目标以查看依赖关系图。",
+    "partialLoad": "部分负载",
+    "power": "功耗",
+    "powerGeneration": "发电",
+    "powerTooltipTitle": "发电",
+    "powerDescription": "每分钟燃烧 {{rate}} 个{{item}}，提供 {{power}} 电力。",
+    "produced": "产出",
+    "productionTarget": "生产目标",
+    "required": "需求",
+    "target": "目标",
+    "targetDescription": "每分钟生产 {{rate}} {{item}}。",
+    "targetRate": "目标速率",
+    "disposal": "废弃处理",
+    "disposalTooltipTitle": "废料处理",
+    "disposalDescription": "每分钟处理 {{rate}} {{item}}。",
+    "pickupPoint": "取货口",
+    "trueRawMaterial": "天然原材料",
+    "exportImage": "导出图片",
+    "exportFormat": "格式",
+    "exportScale": "缩放比例",
+    "exportConfirm": "导出",
+    "multiFormulaGroup": "多配方建筑",
+    "runningWith": "同时运行",
+    "groupedBuilding": "共享建筑",
+    "formulas": "个配方",
+    "formulasInBin": "该建筑内的配方",
+    "internal": "内部",
+    "internalItems": "内部物品（循环）",
+    "innerSlotsUsed": "内部槽位：{{used}}",
+    "portUtilization": "端口：{{liqIn}}/{{liqInCap}} 液入 · {{liqOut}}/{{liqOutCap}} 液出 · {{beltOut}}/{{beltOutCap}} 带出",
+    "prefillZoneLabel": "预填充",
+    "prefillItemTooltip": "启动时需预先放入，以启动此循环",
+    "prefillCardTooltip": "该建筑内的配方构成循环。启动时请在内部库存中放入所列物品之一，循环才能开始生产。",
+    "prefillCandidates": "预填充候选物品",
+    "searchNoResults": "无匹配项",
+    "searchPlaceholder": "搜索建筑…",
+    "metastorage": "超库存传输",
+    "metastorageTooltip": "通过超库存传输送达。无需本地生产，也不消耗源地区仓库库存。",
+    "metastorageSource": "源地区",
+    "metastorageTtvPerItem": "单件传输总值",
+    "metastorageTtvUsage": "每次配送传输总值",
+    "gasEnv": "气体环境",
+    "gasEnvCreates": "生成",
+    "gasEnvBuffs": "增益",
+    "gasEnvBuffsDetail": "受增益设备（示意分配）：",
+    "gasEnvDescription": "每分钟消耗{{rate}}个{{item}}以生成气体环境。运行受增益配方的设备须完全位于范围内。",
+    "catalyst": "催化剂",
+    "catalystItemTooltip": "运转时每分钟消耗{{rate}}个催化剂，多余的供给会被浪费。"
+  }
+}

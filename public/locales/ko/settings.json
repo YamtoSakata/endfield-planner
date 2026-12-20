@@ -1,0 +1,99 @@
+{
+  "title": "설정",
+  "open": "설정 열기",
+  "options": {
+    "title": "옵션",
+    "allSettings": "전체 설정"
+  },
+  "intro": "각 지역의 공업 계획, 설비 한도, 원자재 속도를 설정합니다. 아래에서 설정할 지역을 선택하세요. 스위치로 지역을 로스터에 추가하거나 제거할 수 있습니다.",
+  "regions": {
+    "configuringLabel": "설정 중",
+    "yourRegions": "보유 지역",
+    "notInRoster": "로스터에 없음",
+    "factoryMarker": "공장"
+  },
+  "region": {
+    "label": "현재 공장 지역",
+    "picker": {
+      "placeholder": "지역 선택",
+      "ariaLabel": "현재 공장 지역 선택"
+    },
+    "toast": {
+      "switchedToFallback": "{{name}} 공장으로 전환했습니다"
+    }
+  },
+  "tabs": {
+    "plan": "공업 계획",
+    "limits": "한도",
+    "raws": "자원",
+    "structures": "구조물",
+    "metastorage": "무재고 전송"
+  },
+  "status": {
+    "researched": "{{done}} / {{total}} 연구됨",
+    "customized": "{{n}}개 사용자 지정",
+    "sourced": "{{done}} / {{total}} 확보됨",
+    "enabled": "{{done}} / {{total}} 활성화됨"
+  },
+  "structures": {
+    "indexed": "{{name}} {{n}}",
+    "help": "공장에 연결할 수 있는 구조물을 활성화하세요.",
+    "treats": "{{item}} 처리",
+    "produces": "{{item}} 생산"
+  },
+  "rawLimits": {
+    "cardTitle": "천연자원",
+    "help": "빈칸은 지역의 최대 채굴량(칸에 표시된 값)이 적용됩니다. 표시 값이 없는 자원은 무제한입니다. 값을 입력하면 재정의합니다.",
+    "clearAll": "모두 지우기",
+    "placeholder": "∞",
+    "unitSuffix": "/분",
+    "inputAria": "{{name}} 한도 (분당 개수)",
+    "invalidValue": "한도는 0 이상의 숫자여야 합니다. 값이 저장되지 않았습니다."
+  },
+  "aic": {
+    "activateAll": "모두 활성화",
+    "activateLayer": "이 계층 활성화",
+    "expandAll": "모두 펼치기",
+    "collapseAll": "모두 접기",
+    "resetDefaults": "기본값으로 재설정",
+    "capDeltaLabel": "최대",
+    "row": {
+      "alwaysAvailable": "항상 사용 가능 (게임 기본)",
+      "showDescription": "설명 표시",
+      "showRecipes": "잠금 해제된 공식 표시",
+      "unlocksLabel": "잠금 해제",
+      "ariaResearched": "{{name}}, 연구됨",
+      "ariaAvailable": "{{name}}, 연구 가능",
+      "ariaLocked": "{{name}}, 선행 조건 미충족",
+      "ariaAlwaysAvailable": "{{name}}, 항상 사용 가능"
+    },
+    "facilityLimits": {
+      "gameCap": "게임 한도",
+      "customCap": "사용자 지정",
+      "effective": "실효",
+      "resetToBase": "기본 한도로 재설정"
+    },
+    "domain": {
+      "toggleActivate": "{{name}} 활성화",
+      "toggleDeactivate": "{{name}} 비활성화"
+    },
+    "toast": {
+      "activatedGroup_zero": "새로 활성화된 설비 없음",
+      "activatedGroup_one": "설비 {{primary}}개 활성화됨",
+      "activatedGroup_other": "설비 {{primary}}개 활성화됨",
+      "activatedGroupWithPrereqs": "설비 {{primary}}개 활성화됨 (선행 {{prereqs}}개 포함)",
+      "activatedLayer": "설비 {{primary}}개 활성화됨",
+      "activatedLayerWithPrereqs": "설비 {{primary}}개 활성화됨 (선행 {{prereqs}}개 포함)",
+      "resetDefaults": "게임 기본값으로 재설정됨",
+      "resetGroup": "공업 계획이 기본값으로 재설정됨",
+      "prereqsRequired": "먼저 선행 기술을 연구하세요."
+    }
+  },
+  "metastorage": {
+    "help": "계산기가 이 지역의 대상 아이템 {{count}}종 중에서 전송할 아이템을 자동으로 선택하며, 플랜을 가장 크게 개선하는 아이템을 고릅니다.",
+    "cardTitle": "송출 전송",
+    "routeLabel": "전송 대상",
+    "modeAuto": "자동",
+    "modeDisabled": "비활성화"
+  }
+}

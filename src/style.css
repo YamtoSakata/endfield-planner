@@ -1,0 +1,54 @@
+@import "tailwindcss" source("./");
+
+body {
+  background: #191b1e;
+  color: #eee;
+  overflow: hidden;
+}
+.stripes {
+  background: repeating-linear-gradient(-55deg, #454649 0 4px, transparent 4px 8px);
+}
+button {
+  @apply flex flex-col items-center justify-center gap-2 min-w-20 h-18 bg-zinc-800 text-xs cursor-pointer disabled:opacity-40 disabled:cursor-default enabled:hover:bg-zinc-700;
+}
+button[aria-pressed=true], button[aria-pressed=true]:hover {
+  background: #ffba22;
+  color: #121212;
+  font-weight: 700;
+}
+
+aside button { @apply w-full h-auto p-2 mb-1 items-start text-left gap-1; }
+aside button[aria-label] { @apply min-w-8 w-8; }
+aside h3 { @apply mt-4 mb-2 text-amber-400 font-semibold; }
+option { color:white; background:#25272a; }
+
+#factories {
+  position: fixed; inset: 68px auto auto 24px; width: min(360px, calc(100vw - 36px));
+  max-height: calc(100dvh - 90px); overflow: auto; margin: 0; padding: 12px;
+  background: #191b1e; color: white; border: 1px solid #525358; box-shadow: 0 12px 40px #000b;
+}
+.factory-row { display: flex; align-items: center; gap: 3px; padding: 4px; border-left: 3px solid transparent; }
+.factory-row[data-current="true"] { border-color: #ffbe27; color: #ffbe27; background: #ffbe2710; }
+#factories button, .recipe-mode button {
+  flex-direction: row; align-items: center; min-width: 32px; height: 32px; padding: 0 8px; margin: 0; width: auto;
+}
+#factories .factory-name { flex: 1; min-width: 0; height: 46px; flex-direction: column; align-items: start; gap: 2px; }
+.factory-name small { color: #b7bbc3; font-size: 11px; }
+#factories input { min-width: 0; flex: 1; background: #0e1012; padding: 4px; }
+#factories .new-factory { width: 100%; margin-top: 8px; border: 1px dashed #ffbe2799; color: #ffbe27; }
+.recipe-mode { padding: 8px; background: #111215; margin-bottom: 10px; font-size: 13px; }
+#manual { animation: manual-open .2s ease-out; }
+@keyframes manual-open {
+  from { transform: translateX(100%); opacity: 0; }
+}
+#manual h3 { @apply flex items-center gap-2 pt-3 border-t border-white/10; }
+#manual small { @apply ml-auto font-normal text-zinc-400 text-xs; }
+#manual button { @apply flex-row mb-1.5 gap-2; }
+#manual button[aria-label] { @apply mb-0; }
+@media (max-width: 800px) {
+  #manual { top: auto; height: 43vh; width: calc(100vw - 24px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #manual { animation: none; }
+}
+

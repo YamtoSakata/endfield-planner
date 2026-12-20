@@ -1,0 +1,115 @@
+{
+  "belt": {
+    "belts": "cintas",
+    "tooltip": "Cintas transportadoras de salida requeridas (capacidad de {{belt_rate}} objetos/min)"
+  },
+  "pipe": {
+    "pipes": "tuberías",
+    "tooltip": "Tuberías de salida requeridas (capacidad de {{pipe_rate}} objetos/min)"
+  },
+  "transport": {
+    "internal": "interno"
+  },
+  "recipe": {
+    "inputs": "Entradas",
+    "outputs": "Salidas",
+    "time": "Tiempo"
+  },
+  "table": {
+    "headers": {
+      "belts": "Cintas",
+      "count": "Cantidad",
+      "facility": "Instalación",
+      "icon": "Icono",
+      "item": "Objeto",
+      "outputRate": "Producción/min",
+      "power": "Energía",
+      "rawMaterial": "Materia Prima",
+      "recipe": "Fórmula"
+    },
+    "manualRawMaterial": "Materia Prima (Marcada Manualmente)",
+    "markAsRawMaterial": "Marcar como materia prima",
+    "noData": "Sin datos",
+    "noRecipe": "Sin fórmula",
+    "rawMaterial": "Materia Prima",
+    "removePin": "Quitar fijación",
+    "unmarkRawMaterial": "Desmarcar",
+    "bin": {
+      "slots": "{{slots}} ranuras",
+      "slotsRaw": "ranuras",
+      "buildings": "edificios",
+      "buildingsExplain": "{{n}} edificios compartidos entre {{m}} fórmulas",
+      "grouped": "agrupado",
+      "powerSharedExplain": "La energía se cuenta solo en la fila principal del grupo.",
+      "spanning": "Fórmula dividida en {{count}} formas de grupo:"
+    },
+    "totals": {
+      "buildings": "Edificios totales",
+      "power": "Energía total",
+      "ttv": "VTT ({{source}})"
+    },
+    "metastorage": {
+      "label": "Metaalmacenamiento ({{source}})",
+      "tooltip": "Transferencia de metaalmacenamiento",
+      "ttv": "VTT",
+      "ttvExplain": "Valor total de transferencia por entrega: {{used}} de {{cap}} ({{cost}} por objeto)."
+    }
+  },
+  "tree": {
+    "alsoTarget": "También es un objetivo",
+    "circularRawMaterial": "Material de dependencia circular",
+    "circularWarning": "Advertencia de ciclo de producción",
+    "facility": "Instalación",
+    "facilityCount": "Cantidad de instalaciones",
+    "facilityIndex": "Índice de instalación",
+    "item": "Objeto",
+    "noTarget": "No se ha establecido ningún objetivo de producción. Establece un objetivo para ver el árbol de dependencias.",
+    "partialLoad": "Carga parcial",
+    "power": "Energía",
+    "powerGeneration": "Generación de energía",
+    "powerTooltipTitle": "Generación de energía",
+    "powerDescription": "Quema {{rate}} {{item}} por minuto y genera {{power}} de energía.",
+    "produced": "Producido",
+    "productionTarget": "Objetivo de producción",
+    "required": "Requerido",
+    "target": "Objetivo",
+    "targetDescription": "Producir {{rate}} {{item}} por minuto.",
+    "targetRate": "Tasa objetivo",
+    "disposal": "Eliminación",
+    "disposalTooltipTitle": "Eliminación de residuos",
+    "disposalDescription": "Eliminando {{rate}} {{item}} por minuto.",
+    "pickupPoint": "Punto de recogida",
+    "trueRawMaterial": "Materia prima verdadera",
+    "exportImage": "Exportar imagen",
+    "exportFormat": "Formato",
+    "exportScale": "Escala",
+    "exportConfirm": "Exportar",
+    "multiFormulaGroup": "Edificio multifórmula",
+    "runningWith": "Funcionando junto a",
+    "groupedBuilding": "Edificio compartido",
+    "formulas": "fórmulas",
+    "formulasInBin": "Fórmulas en este edificio",
+    "internal": "Interno",
+    "internalItems": "Objetos internos (en circulación)",
+    "innerSlotsUsed": "Ranuras internas: {{used}}",
+    "portUtilization": "Puertos: {{liqIn}}/{{liqInCap}} líq ent · {{liqOut}}/{{liqOutCap}} líq sal · {{beltOut}}/{{beltOutCap}} cinta sal",
+    "prefillZoneLabel": "Precarga",
+    "prefillItemTooltip": "Requiere precarga al inicio para arrancar este ciclo",
+    "prefillCardTooltip": "Las fórmulas de este edificio forman un ciclo. Coloca al inicio uno de los objetos listados en el inventario interno para que el ciclo empiece a producir.",
+    "prefillCandidates": "Candidatos de precarga",
+    "searchNoResults": "Sin coincidencias",
+    "searchPlaceholder": "Buscar edificios...",
+    "metastorage": "Metaalmacenamiento",
+    "metastorageTooltip": "Entregado mediante transferencia de metaalmacenamiento: sin producción local y sin restar del depósito de origen.",
+    "metastorageSource": "Región de origen",
+    "metastorageTtvPerItem": "VTT por objeto",
+    "metastorageTtvUsage": "VTT por entrega",
+    "gasEnv": "Entorno gaseoso",
+    "gasEnvCreates": "Crea",
+    "gasEnvBuffs": "Mejora",
+    "gasEnvBuffsDetail": "Instalaciones mejoradas (reparto representativo):",
+    "gasEnvDescription": "Consume {{rate}} {{item}} por minuto para proyectar un entorno gaseoso. Las instalaciones con las fórmulas mejoradas deben caber por completo dentro del área.",
+    "catalyst": "Catalizador",
+    "catalystItemTooltip": "Consume {{rate}} de catalizador por minuto mientras opera. El exceso se desperdicia."
+  }
+}

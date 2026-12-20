@@ -1,0 +1,115 @@
+{
+  "belt": {
+    "belts": "ベルト",
+    "tooltip": "必要な出力搬送ベルト（{{belt_rate}}アイテム/分の容量）"
+  },
+  "pipe": {
+    "pipes": "パイプ",
+    "tooltip": "必要な出力パイプ（{{pipe_rate}}アイテム/分の容量）"
+  },
+  "transport": {
+    "internal": "内部流通"
+  },
+  "recipe": {
+    "inputs": "入力",
+    "outputs": "出力",
+    "time": "時間"
+  },
+  "table": {
+    "headers": {
+      "belts": "ベルト",
+      "count": "数量",
+      "facility": "設備",
+      "icon": "アイコン",
+      "item": "アイテム",
+      "outputRate": "生産量/分",
+      "power": "電力",
+      "rawMaterial": "原材料",
+      "recipe": "レシピ"
+    },
+    "manualRawMaterial": "原材料（手動マーク）",
+    "markAsRawMaterial": "原材料としてマーク",
+    "noData": "データなし",
+    "noRecipe": "レシピなし",
+    "rawMaterial": "原材料",
+    "removePin": "固定を解除",
+    "unmarkRawMaterial": "マークを解除",
+    "bin": {
+      "slots": "{{slots}} スロット",
+      "slotsRaw": "スロット",
+      "buildings": "棟",
+      "buildingsExplain": "{{n}} 棟が {{m}} 種のレシピを共有",
+      "grouped": "グループ化",
+      "powerSharedExplain": "電力はグループの主行のみで集計されます。",
+      "spanning": "レシピは {{count}} 種のグループに分散："
+    },
+    "totals": {
+      "buildings": "建物総数",
+      "power": "総電力",
+      "ttv": "総転送価値（{{source}}）"
+    },
+    "metastorage": {
+      "label": "無在庫転送（{{source}}）",
+      "tooltip": "無在庫転送",
+      "ttv": "総転送価値",
+      "ttvExplain": "配送あたりの総転送価値：{{used}} / {{cap}}（1個あたり {{cost}}）。"
+    }
+  },
+  "tree": {
+    "alsoTarget": "目標でもあります",
+    "circularRawMaterial": "循環依存材料",
+    "circularWarning": "生産サイクル警告",
+    "facility": "設備",
+    "facilityCount": "設備数",
+    "facilityIndex": "設備インデックス",
+    "item": "アイテム",
+    "noTarget": "生産目標が設定されていません。依存関係ツリーを表示するには目標を設定してください。",
+    "partialLoad": "部分負荷",
+    "power": "電力",
+    "powerGeneration": "発電",
+    "powerTooltipTitle": "発電",
+    "powerDescription": "毎分 {{rate}} 個の{{item}}を燃焼し、{{power}} の電力を供給します。",
+    "produced": "生産",
+    "productionTarget": "生産目標",
+    "required": "必要",
+    "target": "目標",
+    "targetDescription": "毎分 {{item}} を {{rate}} 生産します。",
+    "targetRate": "目標レート",
+    "disposal": "廃棄",
+    "disposalTooltipTitle": "廃棄処理",
+    "disposalDescription": "{{item}} を毎分 {{rate}} 廃棄します。",
+    "pickupPoint": "取出口",
+    "trueRawMaterial": "真の原材料",
+    "exportImage": "画像をエクスポート",
+    "exportFormat": "形式",
+    "exportScale": "スケール",
+    "exportConfirm": "エクスポート",
+    "multiFormulaGroup": "マルチレシピ建物",
+    "runningWith": "同時実行中",
+    "groupedBuilding": "共有建物",
+    "formulas": "種のレシピ",
+    "formulasInBin": "この建物内のレシピ",
+    "internal": "内部",
+    "internalItems": "内部アイテム（循環）",
+    "innerSlotsUsed": "内部スロット：{{used}}",
+    "portUtilization": "ポート：液入 {{liqIn}}/{{liqInCap}} · 液出 {{liqOut}}/{{liqOutCap}} · ベルト出 {{beltOut}}/{{beltOutCap}}",
+    "prefillZoneLabel": "初期投入",
+    "prefillItemTooltip": "サイクルを始動するには、起動時にこのアイテムの初期投入が必要です",
+    "prefillCardTooltip": "この建物のレシピはサイクルを形成しています。ループが生産を開始できるよう、起動時に内部インベントリへ記載アイテムのいずれかを投入してください。",
+    "prefillCandidates": "初期投入の候補",
+    "searchNoResults": "該当なし",
+    "searchPlaceholder": "建物を検索…",
+    "metastorage": "無在庫転送",
+    "metastorageTooltip": "無在庫転送で届きます。現地生産は不要で、転送元の倉庫在庫も減りません。",
+    "metastorageSource": "転送元地域",
+    "metastorageTtvPerItem": "1個あたりの総転送価値",
+    "metastorageTtvUsage": "配送あたりの総転送価値",
+    "gasEnv": "ガス環境",
+    "gasEnvCreates": "生成",
+    "gasEnvBuffs": "効果対象",
+    "gasEnvBuffsDetail": "効果を受ける設備（代表的な割り当て）：",
+    "gasEnvDescription": "毎分{{item}}を{{rate}}消費してガス環境を生成します。効果対象の製法を実行する設備は範囲内に完全に収める必要があります。",
+    "catalyst": "触媒",
+    "catalystItemTooltip": "稼働中に毎分{{rate}}の触媒を消費します。過剰な供給は無駄になります。"
+  }
+}

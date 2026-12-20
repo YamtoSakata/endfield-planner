@@ -1,0 +1,115 @@
+{
+  "belt": {
+    "belts": "벨트",
+    "tooltip": "필요한 출력 운송 벨트 (분당 {{belt_rate}}개 용량)"
+  },
+  "pipe": {
+    "pipes": "파이프",
+    "tooltip": "필요한 출력 파이프 (분당 {{pipe_rate}}개 용량)"
+  },
+  "transport": {
+    "internal": "내부 흐름"
+  },
+  "recipe": {
+    "inputs": "입력",
+    "outputs": "출력",
+    "time": "시간"
+  },
+  "table": {
+    "headers": {
+      "belts": "벨트",
+      "count": "수량",
+      "facility": "설비",
+      "icon": "아이콘",
+      "item": "아이템",
+      "outputRate": "생산량/분",
+      "power": "전력",
+      "rawMaterial": "원자재",
+      "recipe": "공식"
+    },
+    "manualRawMaterial": "원자재 (수동 표시)",
+    "markAsRawMaterial": "원자재로 표시",
+    "noData": "데이터 없음",
+    "noRecipe": "공식 없음",
+    "rawMaterial": "원자재",
+    "removePin": "고정 해제",
+    "unmarkRawMaterial": "표시 해제",
+    "bin": {
+      "slots": "{{slots}} 슬롯",
+      "slotsRaw": "슬롯",
+      "buildings": "동",
+      "buildingsExplain": "{{n}}동의 건물이 {{m}}개의 공식을 공유",
+      "grouped": "묶음",
+      "powerSharedExplain": "전력은 묶음의 주 행에만 표시됩니다.",
+      "spanning": "공식이 {{count}}개의 묶음에 분산:"
+    },
+    "totals": {
+      "buildings": "총 건물 수",
+      "power": "총 전력",
+      "ttv": "전송 총가치 ({{source}})"
+    },
+    "metastorage": {
+      "label": "무재고 전송 ({{source}})",
+      "tooltip": "무재고 전송",
+      "ttv": "전송 총가치",
+      "ttvExplain": "배송당 전송 총가치: {{used}} / {{cap}} (개당 {{cost}})."
+    }
+  },
+  "tree": {
+    "alsoTarget": "목표이기도 함",
+    "circularRawMaterial": "순환 종속성 재료",
+    "circularWarning": "생산 사이클 경고",
+    "facility": "설비",
+    "facilityCount": "설비 수",
+    "facilityIndex": "설비 인덱스",
+    "item": "아이템",
+    "noTarget": "생산 목표가 설정되지 않았습니다. 종속성 트리를 보려면 목표를 설정하세요.",
+    "partialLoad": "부분 부하",
+    "power": "전력",
+    "powerGeneration": "발전",
+    "powerTooltipTitle": "발전",
+    "powerDescription": "분당 {{item}} {{rate}}개를 연소해 {{power}}의 전력을 공급합니다.",
+    "produced": "생산됨",
+    "productionTarget": "생산 목표",
+    "required": "필요",
+    "target": "목표",
+    "targetDescription": "분당 {{item}} {{rate}}개 생산.",
+    "targetRate": "목표 속도",
+    "disposal": "폐기",
+    "disposalTooltipTitle": "폐기물 처리",
+    "disposalDescription": "{{item}}을(를) 분당 {{rate}}개 폐기.",
+    "pickupPoint": "픽업 포인트",
+    "trueRawMaterial": "순수 원자재",
+    "exportImage": "이미지 내보내기",
+    "exportFormat": "형식",
+    "exportScale": "배율",
+    "exportConfirm": "내보내기",
+    "multiFormulaGroup": "다중 공식 건물",
+    "runningWith": "동시 실행",
+    "groupedBuilding": "공유 건물",
+    "formulas": "개의 공식",
+    "formulasInBin": "이 건물 내의 공식",
+    "internal": "내부",
+    "internalItems": "내부 아이템 (순환)",
+    "innerSlotsUsed": "내부 슬롯: {{used}}",
+    "portUtilization": "포트: 액입 {{liqIn}}/{{liqInCap}} · 액출 {{liqOut}}/{{liqOutCap}} · 벨트출 {{beltOut}}/{{beltOutCap}}",
+    "prefillZoneLabel": "사전 투입",
+    "prefillItemTooltip": "이 사이클을 가동하려면 시작 시 이 아이템의 사전 투입이 필요합니다",
+    "prefillCardTooltip": "이 건물의 공식이 사이클을 형성합니다. 루프가 생산을 시작할 수 있도록 시작 시 내부 인벤토리에 나열된 아이템 중 하나를 투입하세요.",
+    "prefillCandidates": "사전 투입 후보",
+    "searchNoResults": "결과 없음",
+    "searchPlaceholder": "건물 검색…",
+    "metastorage": "무재고 전송",
+    "metastorageTooltip": "무재고 전송으로 도착합니다. 현지 생산이 필요 없고 출발 지역 창고 재고도 줄지 않습니다.",
+    "metastorageSource": "출발 지역",
+    "metastorageTtvPerItem": "개당 전송 총가치",
+    "metastorageTtvUsage": "배송당 전송 총가치",
+    "gasEnv": "기체 환경",
+    "gasEnvCreates": "생성",
+    "gasEnvBuffs": "효과 대상",
+    "gasEnvBuffsDetail": "효과를 받는 설비 (대표 배분):",
+    "gasEnvDescription": "분당 {{item}} {{rate}}개를 소모해 기체 환경을 생성합니다. 효과 대상 제조법을 실행하는 설비는 범위 안에 완전히 들어가야 합니다.",
+    "catalyst": "촉매",
+    "catalystItemTooltip": "가동 중 분당 촉매 {{rate}}개를 소모합니다. 초과 공급량은 낭비됩니다."
+  }
+}

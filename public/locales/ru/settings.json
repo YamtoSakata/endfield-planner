@@ -1,0 +1,101 @@
+{
+  "title": "Настройки",
+  "open": "Открыть настройки",
+  "options": {
+    "title": "Опции",
+    "allSettings": "Все настройки"
+  },
+  "intro": "Настройте план исследований АПК, лимиты сооружений и скорости сырья для каждого региона. Выберите регион для настройки ниже; переключатели добавляют или убирают регионы из вашего списка.",
+  "regions": {
+    "configuringLabel": "Настройка",
+    "yourRegions": "Ваши регионы",
+    "notInRoster": "Не в списке",
+    "factoryMarker": "Фабрика"
+  },
+  "region": {
+    "label": "Текущий регион фабрики",
+    "picker": {
+      "placeholder": "Выберите регион",
+      "ariaLabel": "Выбрать текущий регион фабрики"
+    },
+    "toast": {
+      "switchedToFallback": "Переключено на фабрику в регионе {{name}}"
+    }
+  },
+  "tabs": {
+    "plan": "План",
+    "limits": "Лимиты",
+    "raws": "Ресурсы",
+    "structures": "Структуры",
+    "metastorage": "Межхран. трансфер"
+  },
+  "status": {
+    "researched": "{{done}} / {{total}} исследовано",
+    "customized": "{{n}} изменено",
+    "sourced": "{{done}} / {{total}} с источником",
+    "enabled": "{{done}} / {{total}} включено"
+  },
+  "structures": {
+    "indexed": "{{name}} {{n}}",
+    "help": "Активируйте структуры, которые можно подключить к фабрике.",
+    "treats": "Обрабатывает: {{item}}",
+    "produces": "Производит: {{item}}"
+  },
+  "rawLimits": {
+    "cardTitle": "Природные ресурсы",
+    "help": "Пустое поле использует максимальную добычу региона (значение-подсказку в поле); ресурсы без неё не ограничены. Введите значение, чтобы переопределить его.",
+    "clearAll": "Очистить всё",
+    "placeholder": "∞",
+    "unitSuffix": "/мин",
+    "inputAria": "Лимит {{name}} (предметов в минуту)",
+    "invalidValue": "Лимит должен быть неотрицательным числом. Значение не сохранено."
+  },
+  "aic": {
+    "activateAll": "Активировать всё",
+    "activateLayer": "Активировать слой",
+    "expandAll": "Развернуть всё",
+    "collapseAll": "Свернуть всё",
+    "resetDefaults": "Сбросить к значениям по умолчанию",
+    "capDeltaLabel": "макс",
+    "row": {
+      "alwaysAvailable": "Всегда доступно (по умолчанию в игре)",
+      "showDescription": "Показать описание",
+      "showRecipes": "Показать разблокированные формулы",
+      "unlocksLabel": "Разблокирует",
+      "ariaResearched": "{{name}}, исследовано",
+      "ariaAvailable": "{{name}}, доступно для исследования",
+      "ariaLocked": "{{name}}, требования не выполнены",
+      "ariaAlwaysAvailable": "{{name}}, всегда доступно"
+    },
+    "facilityLimits": {
+      "gameCap": "Игровой лимит",
+      "customCap": "Свой",
+      "effective": "Действующий",
+      "resetToBase": "Сбросить к базовому лимиту"
+    },
+    "domain": {
+      "toggleActivate": "Активировать {{name}}",
+      "toggleDeactivate": "Деактивировать {{name}}"
+    },
+    "toast": {
+      "activatedGroup_zero": "Новых сооружений не активировано",
+      "activatedGroup_one": "Активировано {{primary}} сооружение",
+      "activatedGroup_few": "Активировано {{primary}} сооружения",
+      "activatedGroup_many": "Активировано {{primary}} сооружений",
+      "activatedGroup_other": "Активировано {{primary}} сооружений",
+      "activatedGroupWithPrereqs": "Активировано сооружений: {{primary}} (по зависимостям: +{{prereqs}})",
+      "activatedLayer": "Активировано сооружений: {{primary}}",
+      "activatedLayerWithPrereqs": "Активировано сооружений: {{primary}} (по зависимостям: +{{prereqs}})",
+      "resetDefaults": "Сброшено к игровым значениям по умолчанию",
+      "resetGroup": "План сброшен к значениям по умолчанию",
+      "prereqsRequired": "Сначала исследуйте необходимую технологию."
+    }
+  },
+  "metastorage": {
+    "help": "Калькулятор автоматически выбирает из {{count}} доступных предметов этого региона тот, что сильнее всего улучшает план.",
+    "cardTitle": "Исходящий трансфер",
+    "routeLabel": "Экспорт в",
+    "modeAuto": "Авто",
+    "modeDisabled": "Отключено"
+  }
+}
