@@ -27,7 +27,7 @@ export const groups = [
 ] as const
 
 const tools = [
-  ['select', 'select', MousePointer2],
+  ['select', 'select', MousePointer2, 'Escape'],
   ['box', 'boxSelect', SquareDashedMousePointer, 'X'],
   ['belt', 'conveyor', ChevronsRight, 'E'],
   ['pipe','pipe',Droplets, 'Q'],
@@ -75,7 +75,9 @@ function Dock({category,setCategory}:{category:number;setCategory:(n:number)=>vo
     <div className="dock-body">
       <nav className="quick" aria-label={t('tools')}>
         {tools.map(([id,label,Symbol,shortcut])=><button key={id} data-tool={id} aria-pressed={tool===id}
-          title={id==='box'?t('massSelection')+' · X':t(label)} aria-keyshortcuts={shortcut} onClick={()=>choose(id)}><Symbol size={23}/>{t(label)}{shortcut&&<kbd>{shortcut}</kbd>}</button>)}
+          title={id==='box'?t('massSelection')+' · X':t(label)} aria-keyshortcuts={shortcut} onClick={()=>choose(id)}>
+          <Symbol size={23}/>{t(label)}<kbd>{shortcut==='Escape'?'ESC':shortcut}</kbd>
+        </button>)}
         <button aria-keyshortcuts="R" onClick={rotate} disabled={!!line||isLine(tool)||tool==='erase'||(tool==='select'&&!selected)||(tool==='box'&&!group)}>
           <RotateCw size={22}/>{t('rotateLabel')}<kbd>R</kbd>
         </button>
