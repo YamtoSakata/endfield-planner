@@ -93,6 +93,10 @@ const tool=async id=>{
 await prepareSandbox()
 await tool('furnance_1')
 await click()
+if(document.querySelector('[data-tool=erase] kbd')?.textContent!=='Del/ПКМ') throw Error('delete shortcut')
+await drag(540,340,80,40)
+if(!blueprint().buildings.some(([id,b])=>id==='14,8' && b.kind==='furnance_1')) throw Error('drag building')
+await drag(620,380,-80,-40)
 await click()
 document.querySelector('[title="furnance_iron_nugget_1"]').click()
 await wait()
@@ -110,6 +114,11 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
   }
   await wait()
   await tool('select')
+  const connectedLayout=JSON.stringify(blueprint())
+  await drag(540,180,120,0)
+  if(JSON.stringify(blueprint())!==connectedLayout) throw Error('direct belt drag')
+  await drag(540,340,0,-240)
+  if(JSON.stringify(blueprint())!==connectedLayout) throw Error('blocked building drag')
   await click(540,180)
   const stage=document.querySelector('header select[name=stage]')
   const changeStage=async value=>{

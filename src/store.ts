@@ -221,6 +221,17 @@ function commitGroup(group:Selection,block:Block,transformed=false) {
   const links=[...group.base.links,...block.links]
   update({buildings,links,group:{...group,block,rejected:undefined,original:undefined,mode:'selected'},notice:''})
 }
+export function moveBuilding(p:Point,grab:Point) {
+  const group=boxSelect(state,grab,grab)
+  if(!group || group.block.buildings.size!==1 || group.block.links.length) return
+  const block=destinationBlock(group,p,grab)
+  const selected=key(block.origin)
+  if(selected===key(group.block.origin)) return
+  const error=placementError(group,block,state.plot)
+  if(error) return notify(error)
+  update({...group.base,buildings:new Map([...group.base.buildings,...block.buildings]),
+    selected,tool:'select',line:null,lineCell:null,corePort:-1,notice:'',hint:''})
+}
 export function placeGroup(p:Point,grab?:Point) {
   const {group}=state
   if(!group) return

@@ -11,7 +11,7 @@ import { drawAnalysis } from './analysis'
 import { drawIcon, drawProducts } from './indicators'
 import { insidePlot, outsideCell } from '../plot'
 import { drawForgeZones, drawPerimeter, drawExternalLinks } from './zones'
-import { splitBox, destinationBlock, placementCheck, type Block } from '../selection'
+import { splitBox, destinationBlock, placementCheck, type Selection, type Block } from '../selection'
 
 const images = new Map<string,HTMLImageElement>()
 function imageFor(url:string) {
@@ -36,7 +36,7 @@ export async function preloadIcons(urls:Set<string>) {
 
 type PrintView={state:ReturnType<typeof snapshot>; width:number; height:number}
 export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point | null, repaint:()=>void, moving?:Point,
-  drag?:{box?:Point;grab?:Point}, print?:PrintView) {
+  drag?:{box?:Point;grab?:Point;single?:Selection}, print?:PrintView) {
   const state=print?.state??snapshot()
   const { buildings, stats, rotation, plot, links, lineCell, tech } = state
   const analysis=print?null:state.analysis
@@ -70,8 +70,8 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
 
   const hover=pointer&&{x:Math.floor(pointer.x),y:Math.floor(pointer.y)}
   const pointed = hover ? at(buildings,hover) : ''
-  const placing=hover && !pointed && machines[tool]
-  const group=tool==='box'?state.group:null
+  const placing=!drag?.single && hover && !pointed && machines[tool]
+  const group=tool==='box'?state.group:drag?.single
   const stamp=group && pointer && (drag?.grab || group.mode!=='selected')?destinationBlock(group,pointer,drag?.grab):group?.rejected
   const check=group && stamp?placementCheck(group,stamp,plot):undefined
   const plan=placing?planPlacement(buildings,links,hover,{kind:tool,rotation},plot,stats.depot):undefined

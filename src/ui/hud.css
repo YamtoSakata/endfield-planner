@@ -167,6 +167,7 @@ body { min-height: 100dvh; background: radial-gradient(ellipse at 50% 40%, #2226
 .quick [data-tool=belt] svg { color: var(--signal); }
 .quick [data-tool=erase] svg { color: #ff828c; }
 .quick kbd { position: absolute; right: 5px; top: 5px; }
+.quick [data-tool=erase] kbd { right: 50%; transform: translateX(50%); font-size: 10px; white-space: nowrap; }
 .quick button[aria-pressed=true] { background: var(--signal); color: #1a1c1e; }
 .quick button[aria-pressed=true] svg { color: inherit; }
 .quick button[data-tool=erase][aria-pressed=true] { background: #ff8088; }

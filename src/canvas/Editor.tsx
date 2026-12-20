@@ -4,7 +4,8 @@ import {isCore} from '../data/database'
 import { RotateCw } from 'lucide-react'
 import { rotateView, screen, world } from './camera'
 import { useEffect, useRef, useState } from 'react'
-import { connect, moveCore, erase, choose, click, remove, selectLine, rotate, setZoom, snapshot, toggleAnalysis, toggleReport, useEditor } from '../store'
+import { boxSelect, type Selection } from '../selection'
+import { connect, moveBuilding, moveCore, erase, choose, click, remove, selectLine, rotate, setZoom, snapshot, toggleAnalysis, toggleReport, useEditor } from '../store'
 import { copyGroup, deleteGroup, moveGroup, pasteGroup, placeGroup, selectBox, transformGroup } from '../store'
 import { targetCenter } from './analysis'
 import type { Finding } from '../engine/analysis'
@@ -29,7 +30,7 @@ export function Editor() {
     const cam = { x: 0, y: 0, zoom: snapshot().zoom, angle:0 }
     let hover: Point | null = null
     let deleteHeld=false
-    let drag: { start: PointerEvent; origin: Point; moved: boolean; finishing:boolean; deleting:boolean; core?:Point; outlet?:Point; box?:Point; grab?:Point } | null = null
+    let drag: { start: PointerEvent; origin: Point; moved: boolean; finishing:boolean; deleting:boolean; core?:Point; outlet?:Point; box?:Point; grab?:Point; single?:Selection } | null = null
     function inGroup(p:Point) {
       const group=snapshot().group
       return group?.mode==='selected' && (at(group.block.buildings,p) || lineAt(group.block.links,p))
@@ -188,13 +189,13 @@ export function Editor() {
         if(inGroup(cell(e))) drag.grab=cell(e)
         else if(!group || group.mode==='selected') drag.box=point(e)
       }
-      if(e.button===0 && tool==='select' && !analysis && !deleteHeld) {
+      if(e.button===0 && tool!=='box' && tool!=='erase' && !isLine(tool) && !analysis && !deleteHeld) {
         const p=cell(e), id=at(buildings,p)
         const b=buildings.get(id)
         if(b && isCore(b.kind)) {
           if(ports(id,b).some(v=>v.out && key(v)===key(p))) drag.outlet=p
           else drag.core=destination(p,position(id))
-        }
+        } else if(b) drag.grab=p
       }
     }
     canvas.onpointermove = e => {
@@ -202,6 +203,9 @@ export function Editor() {
         const { start, origin } = drag
         const dx = e.clientX - start.clientX, dy = e.clientY - start.clientY
         if (Math.hypot(dx,dy) >= 4) drag.moved = true
+        if(drag.moved && drag.grab && !drag.single && snapshot().tool!=='box') {
+          drag.single=boxSelect(snapshot(),drag.grab,drag.grab)??undefined
+        }
         if(drag.moved && drag.outlet && snapshot().tool==='select') {
           choose('belt')
           connect(drag.outlet)
@@ -216,7 +220,7 @@ export function Editor() {
       if(!drag) {
         const {buildings,tool,analysis}=snapshot()
         canvas.style.cursor=!analysis && (tool==='box'?inGroup(cell(e)):
-          tool==='select' && isCore(buildings.get(at(buildings,cell(e)))?.kind))?'grab':''
+          tool!=='erase' && !isLine(tool) && at(buildings,cell(e)))?'grab':''
       } else if((drag.core || drag.grab) && drag.moved) canvas.style.cursor='grabbing'
       paint()
     }
@@ -236,7 +240,8 @@ export function Editor() {
         else click(cell(e))
       } else if(drag.deleting && drag.start.button===0) {
         if(!drag.moved) erase(cell(e))
-      } else if(drag.moved && drag.core) moveCore(destination(point(e),drag.core))
+      } else if(drag.moved && drag.single && drag.grab) moveBuilding(point(e),drag.grab)
+      else if(drag.moved && drag.core) moveCore(destination(point(e),drag.core))
       else if(drag.start.button===0&&isLine(snapshot().tool)) {
         if(snapshot().start&&(drag.finishing||drag.moved)) {
           connect(point(e))
@@ -308,7 +313,7 @@ export function Editor() {
         if(e.key==='Escape') toggleAnalysis()
         return
       }
-      if(drag?.core) {
+      if(drag?.core || (drag?.grab && snapshot().tool!=='box')) {
         if(e.key==='Escape') release()
         return
       }

@@ -81,7 +81,7 @@ function Dock({category,setCategory}:{category:number;setCategory:(n:number)=>vo
         </button>
         <button data-tool="erase" aria-pressed={tool==='erase'} aria-keyshortcuts="Delete"
           title={canDelete?t('deleteSelection'):t('deleteModeEscToExit')}
-          onClick={()=>canDelete?remove():choose(tool==='erase'?'select':'erase')}><Trash2 size={21}/>{t('deleteMode')}</button>
+          onClick={()=>canDelete?remove():choose(tool==='erase'?'select':'erase')}><Trash2 size={21}/>{t('deleteMode')}<kbd>{t('deleteShortcut')}</kbd></button>
       </nav>
       <div className="catalog">
         <div ref={strip} className="cards" onWheel={e=>{
