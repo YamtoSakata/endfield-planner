@@ -7,7 +7,7 @@ import { factoryName, newFactory, newFactoryId, openLibrary, type Blueprint } fr
 import { autoRecipes } from './engine/solver'
 import { placeCore } from './core'
 import { availableItems, isCore } from './data/database'
-import { defaultLocation, locationIds, locations, insidePlot, isPlotSize, isWuling, outsideCell, outsideCount, type LocationId } from './plot'
+import { defaultLocation, externalSocket, locationIds, locations, insidePlot, isPlotSize, isWuling, outsideCell, outsideCount, type LocationId } from './plot'
 import { at, key, position, type Building, type Point, type Tool } from './types'
 import { simulate } from './simulation'
 import { analyze, type Analysis, type Finding } from './engine/analysis'
@@ -430,13 +430,14 @@ export function connect(p:Point) {
   const {start,links,tool}=state
   if(!isLine(tool)) return
   const cell={x:Math.floor(p.x),y:Math.floor(p.y)}
-  if(!insidePlot(state.plot,cell)) return update({hint:t('outsideTheAicArea')})
   if(!start) {
     const tip=lineAt(links,cell,tool)
-    if(tip && outsideCell(state.plot,tip)) return update({hint:t('lineExtendsBeyondTheAicArea')})
+    if(tip && outsideCell(state.plot,tip,state.buildings)) return update({hint:t('lineExtendsBeyondTheAicArea')})
     if(tip)
       return update({start:{...cell,id:'',side:0,mode:tool,out:true},draft:{tier:tip.tier,limit:tip.limit},hint:''})
     const port=portAt(p,true)
+    if(!insidePlot(state.plot,cell) && !(port && externalSocket(state.plot,port,state.buildings)))
+      return update({hint:t('outsideTheAicArea')})
     if(port && !links.some(l=>portKey(l.from)===portKey(port))) return update({start:port,hint:''})
     return update({hint:t('chooseAFreeOutputOrA')})
   }

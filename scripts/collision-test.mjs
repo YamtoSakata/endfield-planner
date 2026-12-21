@@ -15,6 +15,14 @@ export async function testCollision(server) {
     return {from:end(cells[0],true),to:end(cells.at(-1),false),cells}
   }
   const obstacle=layout({'6,5':unit('bridge')},[line(['3,2','4,2','5,2']),line(['3,3','3,4'],'pipe')])
+  const external=layout({'-6,0':unit('pump_1'),'1,0':unit('pipe_outlet')})
+  const [pump]=ports('-6,0',external.buildings.get('-6,0'))
+  const [outlet]=ports('1,0',external.buildings.get('1,0'))
+  external.links.push({from:pump,to:outlet,cells:route(external.buildings,[],pump,outlet,40)})
+  assert.ok(!checkPlacement(empty,external,40).error)
+  assert.ok(!can(external,'-3,0','miner_1',0,40))
+  external.buildings.set('-6,6',unit('furnance_1'))
+  assert.ok(checkPlacement(empty,external,40).error)
   for(const kind of ['splitter','merger','bridge','pylon','pac','depot_section','depot_port','furnance_1']) {
     for(const id of ['3,2','4,2','5,2','3,4','6,5']) assert.ok(!can(obstacle,id,kind),kind+' '+id)
   }

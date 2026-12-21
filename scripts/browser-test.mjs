@@ -13,6 +13,8 @@ for(const dir of ['images','locales']) {
   for(const file of readdirSync('public/'+dir,{recursive:true})) assert.ok(built.has(file),file)
 }
 
+const solids=JSON.parse(readFileSync('src/data/catalog.json','utf8')).items
+  .filter(i=>!i.isGas&&!i.isLiquid).map(i=>i.id)
 const test = `<script type="module">
 window.addEventListener('error',e=>document.body.dataset.error=e.error?.stack??e.message)
 window.addEventListener('unhandledrejection',e=>document.body.dataset.error=e.reason.stack)
@@ -398,6 +400,16 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
     const [x,y]=middle()
     if(blueprint().plot!==n || !blueprint().buildings.some(([,b])=>b.kind==='sub_pac') ||
       Math.abs(frame[0]+frame[2]/2-x)>1 || Math.abs(frame[1]+frame[3]/2-y)>1) throw Error('center '+location)
+    if(location==='yinlun') {
+      const step=frame[2]/n
+      const point=[frame[0]-3.5*step,frame[1]+10.5*step]
+      await tool('pump_1')
+      await click(...point)
+      if(!blueprint().buildings.some(([id,b])=>id==='-4,10' && b.kind==='pump_1')) throw Error('external pump')
+      await tool('erase')
+      await click(...point)
+      await tool('select')
+    }
     if(location==='boundary') {
       const before=JSON.stringify(blueprint())
       for(const button of [0,1,2]) {
@@ -510,7 +522,8 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
   if(!document.querySelector('.core-notice')||blueprint().buildings.length!==1) throw Error('protected core')
   await tool('select')
   await click(cx-160,cy+80)
-  if(document.querySelectorAll('.inspector button[title^="item_"]').length!==18) throw Error('core unloader catalog')
+  const choices=[...document.querySelectorAll('.inspector button[title^="item_"]')].map(b=>b.title)
+  if(JSON.stringify(choices)!==JSON.stringify(${JSON.stringify(solids)})) throw Error('core unloader catalog')
   await press('[title=item_copper_ore]')
   await drag(cx-160,cy+80,40,80)
   const loop=blueprint().links[0]

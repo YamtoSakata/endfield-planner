@@ -1,7 +1,7 @@
 import { t } from './i18n'
 import { isCore, machines } from './data/database'
 import { key, position, size, type Building, type Point } from './types'
-import { insidePlot, outsideCell, type PlotSize } from './plot'
+import { insidePlot, lineBounds, outsideCell, type PlotSize } from './plot'
 import { depotNetwork } from './depot'
 import { directions, outside, portKey, ports, type Mode, type Port } from './ports'
 import { checkPlacement, occupancy } from './engine/collision'
@@ -100,7 +100,7 @@ export function planPlacement(buildings:Map<string,Building>,links:Link[],p:Poin
   depot=depotNetwork(buildings,plot)) {
   const id=key(p), next=links.slice()
   for(const [i,l] of links.entries()) {
-    if(l.to.id || outsideCell(plot,l)) continue
+    if(l.to.id || outsideCell(plot,l,buildings)) continue
     const input=ports(id,b,junctionMode(id,next,l.from.mode)).find(v=>
       !v.out && v.mode===l.from.mode && key(outside(v))===key(l.to) &&
       !next.some(a=>a.to.id===id && portKey(a.to)===portKey(v)))
@@ -117,14 +117,15 @@ export function placement(...args:Parameters<typeof planPlacement>) {
   return planPlacement(...args).result
 }
 export function route(buildings:Map<string,Building>,links:Link[],from:Port,to:Port,plot:PlotSize=0):Point[]|null {
-  if(!insidePlot(plot,from) || !insidePlot(plot,to)) return null
   const prefix=from.id?undefined:lineAt(links,from,from.mode)
-  if(prefix && (outsideCell(plot,prefix) || prefix.from.mode!==from.mode)) return null
+  if(prefix && (outsideCell(plot,prefix,buildings) || prefix.from.mode!==from.mode)) return null
   const suffix=to.id?undefined:lineAt(links,to,to.mode)
   if(suffix && (suffix===prefix || suffix.from.id || key(suffix.from)!==key(to) ||
-    suffix.from.mode!==to.mode || outsideCell(plot,suffix))) return null
+    suffix.from.mode!==to.mode || outsideCell(plot,suffix,buildings))) return null
   const source=prefix?.from??from
   const target=suffix?.to??to
+  const bounds=lineBounds(plot,source,target,buildings)
+  if(!insidePlot(bounds,from) || !insidePlot(bounds,to)) return null
   // Core outputs withdraw from storage independently of its return belts.
   if(source.id && source.id===target.id && !(isCore(buildings.get(source.id)?.kind) && source.mode==='belt' && portKey(source)!==portKey(target))) return null
   if(!from.out||to.out||from.mode!==to.mode||
@@ -136,7 +137,7 @@ export function route(buildings:Map<string,Building>,links:Link[],from:Port,to:P
     if(machines[b.kind].role==='belt' && junctionMode(p.id,links,p.mode)!==p.mode) return null
   }
   const start=from.id?outside(from):{x:from.x,y:from.y}, end=to.id?outside(to):{x:to.x,y:to.y}
-  if(!insidePlot(plot,start) || !insidePlot(plot,end)) return null
+  if(!insidePlot(bounds,start) || !insidePlot(bounds,end)) return null
   if(from.id && to.id && key(start)===key(to)&&key(end)===key(from)) return []
   const blocked=occupancy({buildings,links},from.mode)
   let left=Math.min(start.x,end.x),right=Math.max(start.x,end.x)
@@ -173,7 +174,7 @@ export function route(buildings:Map<string,Building>,links:Link[],from:Port,to:P
       const d=directions[i]
       const q={x:p.x+d.x,y:p.y+d.y}, k=key(q)
       if(q.x<left-1 || q.x>right+1 || q.y<top-1 || q.y>bottom+1) continue
-      if(!insidePlot(plot,q)||blocked.has(k)||prev.has(k)) continue
+      if(!insidePlot(bounds,q)||blocked.has(k)||prev.has(k)) continue
       const queue=distance(q)<distance(p)?near:far
       queue.push({point:q,parent:p})
     }

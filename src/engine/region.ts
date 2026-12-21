@@ -1,5 +1,5 @@
 import data from '../data/regions.json'
-import { machines } from '../data/database'
+import { allowsOutside, machines } from '../data/database'
 import type { Building } from '../types'
 
 export const {nodes,regions}=data
@@ -42,7 +42,7 @@ export function limits(r:Rules) {
   const locked=new Set<string>(),recipes=new Set<string>()
   const max:Record<string,number>={liquid_clean_gate_1:Math.min(3,r.gates)}
   for(const cap of data.facilityBaseCaps) if(cap.domainId===r.domain) max[cap.facilityId]=cap.base
-  for(const m of Object.values(machines)) if(m.domains.length&&!m.domains.includes(r.domain)) locked.add(m.id)
+  for(const m of Object.values(machines)) if(!allowsOutside(m.id)&&m.domains.length&&!m.domains.includes(r.domain)) locked.add(m.id)
   for(const n of nodes) {
     const a=n.action
     if(r.unlocked.includes(n.id)) {

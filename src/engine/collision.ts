@@ -1,8 +1,8 @@
 import { t } from '../i18n'
-import { isCore, machines } from '../data/database'
+import { allowsOutside, isCore, machines } from '../data/database'
 import { depotError, depotNetwork, isDepotLink, isDock, isWarehouseDock } from '../depot'
 import type { Link } from '../network'
-import { insidePlot, type PlotSize } from '../plot'
+import { insidePlot, lineBounds, type PlotSize } from '../plot'
 import { directions, outside, ports, type Mode } from '../ports'
 import { key, position, size, type Building, type Point } from '../types'
 
@@ -60,7 +60,11 @@ export function checkPlacement(base:Layout,block:Layout,plot:PlotSize,occupied=o
   }
   for(const [p,owner] of entries(block)) {
     const k=key(p)
-    if(!insidePlot(plot,p)) conflict(t('blockExtendsBeyondTheBuildArea'),p)
+    if(!insidePlot(plot,p)) {
+      const allowed=typeof owner==='string' ? allowsOutside(block.buildings.get(owner)!.kind)
+        : !lineBounds(plot,owner.from,owner.to,block.buildings)
+      if(!allowed) conflict(t('blockExtendsBeyondTheBuildArea'),p)
+    }
     if(conflicts(occupied.get(k),owner) || conflicts(added.get(k),owner)) conflict(t('spaceOccupied'),p)
     occupy(added,k,owner)
     if(typeof owner!=='string') continue

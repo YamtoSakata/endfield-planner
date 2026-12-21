@@ -147,6 +147,8 @@ const internal=[imported.find(f=>f.id===retiredInlet)!,
   special('source','rawMaterialInput','source',empty,both),special('sink','depotOutput','sink',both,empty)]
 export const machines: Record<string,Facility> = Object.fromEntries([...facilities,...internal].map(f=>[f.id,f]))
 machines.pylon.footprint={width:4,depth:4}
+const fieldEquipment=new Set(['miner_1','miner_2','miner_3','pump_1','pump_2','gas_pump_1'])
+export const allowsOutside=(kind:string)=>fieldEquipment.has(kind)||!!machines[kind]?.pipeDepot
 export const isGridIndependent=(kind:string)=>isBeltDepot(kind)||kind==='depot_port'||kind==='depot_section'||
   kind==='miner_1'||machines[kind].role==='belt'
 

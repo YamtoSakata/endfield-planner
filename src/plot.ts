@@ -1,5 +1,6 @@
 import { t } from './i18n'
-import type { Link } from './network'
+import { allowsOutside } from './data/database'
+import type { Link, Port } from './network'
 import { position, size, type Building, type Point } from './types'
 
 export const locations = {
@@ -31,8 +32,23 @@ export function insidePlot(n:PlotSize,p:Point,building?:Building) {
   return p.x>=0 && p.y>=0 && p.x+w<=n && p.y+h<=n
 }
 
-export function outsideCell(n:PlotSize,line:Link) {
-  if(!n) return
+export function withinBuildingBounds(n:PlotSize,p:Point,b:Building) {
+  return allowsOutside(b.kind)||insidePlot(n,p,b)
+}
+
+// Only pipes attached to an external socket may cross the perimeter.
+export function externalSocket(n:PlotSize,p:Port,buildings:Map<string,Building>) {
+  if(p.mode!=='pipe'||insidePlot(n,p)) return false
+  const b=buildings.get(p.id)
+  return !!b && allowsOutside(b.kind)
+}
+
+export function lineBounds(n:PlotSize,from:Port,to:Port,buildings:Map<string,Building>) {
+  return externalSocket(n,from,buildings)||externalSocket(n,to,buildings)?0:n
+}
+
+export function outsideCell(n:PlotSize,line:Link,buildings:Map<string,Building>) {
+  if(!lineBounds(n,line.from,line.to,buildings)) return
   if(!insidePlot(n,line.from)) return line.from
   return line.cells.find(p=>!insidePlot(n,p)) ?? (insidePlot(n,line.to)?undefined:line.to)
 }
@@ -40,7 +56,7 @@ export function outsideCell(n:PlotSize,line:Link) {
 export function outsideCount(plot:PlotSize,buildings:Map<string,Building>,links:Link[]) {
   if(!plot) return 0
   let count=0
-  for(const [id,b] of buildings) if(!insidePlot(plot,position(id),b)) count++
-  for(const line of links) if(outsideCell(plot,line)) count++
+  for(const [id,b] of buildings) if(!withinBuildingBounds(plot,position(id),b)) count++
+  for(const line of links) if(outsideCell(plot,line,buildings)) count++
   return count
 }

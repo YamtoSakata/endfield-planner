@@ -6,7 +6,7 @@ import { laneKey, outletName, type Link, type Port } from '../network'
 import { format, simulate } from '../simulation'
 import { depotLimit, limitNames, type Technology } from '../technology'
 import { position, type Building, type Point } from '../types'
-import { insidePlot, outsideCell, type PlotSize } from '../plot'
+import { withinBuildingBounds, outsideCell, type PlotSize } from '../plot'
 
 type Stats = ReturnType<typeof simulate>
 type Rates = Record<string,number>
@@ -161,7 +161,7 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
     }
     for(const m of r?.outputs.slice(1)??[]) if(items[m.itemId].phase!=='solid') byproducts.add(m.itemId)
     marks.set(id,{load,item:b.resource??r?.outputs[0]?.itemId??r?.inputs[0]?.itemId,findings:[]})
-    if(!insidePlot(plot,position(id),b)) reportOutside(id)
+    if(!withinBuildingBounds(plot,position(id),b)) reportOutside(id)
     if(stats.depot.disconnected.has(id)) hit(id,t('depotDisconnected'),t('connectTheObjectToAnActive'),{critical:true})
     else if(!stats.covered.has(id)) hit(id,t('noPower'),t('placeAnElectricPylonCloserTo'),{critical:true})
     else if(halted && !isGridIndependent(b.kind) && b.kind!=='pylon')
@@ -189,7 +189,7 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
     const c=stats.constraints[i], item=c.converted?.product??c.item, rate=stats.flow[i], potential=plan.flow[i]
     const target=edgeId(i)
     marks.set(target,{item,load:rate/c.max,findings:[]})
-    const cell=outsideCell(plot,links[i])
+    const cell=outsideCell(plot,links[i],buildings)
     if(cell) reportOutside(target,cell)
     if(links[i].reserve) {
       hit(target,t('unusedTail'),t('unusedLineEndExtendOrRemove'))

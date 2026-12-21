@@ -11,7 +11,7 @@ import { placeCore } from '../core'
 import { format } from '../simulation'
 import { drawAnalysis } from './analysis'
 import { drawIcon, drawProducts } from './indicators'
-import { insidePlot, outsideCell } from '../plot'
+import { insidePlot, outsideCell, withinBuildingBounds } from '../plot'
 import { drawForgeZones, drawPerimeter, drawExternalLinks } from './zones'
 import { splitBox, destinationBlock, placementCheck, type Selection, type Block } from '../selection'
 
@@ -70,6 +70,15 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
       ctx.fillRect(x, y-3, 1, 7)
     }
 
+  if(plot) {
+    const edge=screenBox(cam,{x:0,y:0},plot,plot)
+    ctx.beginPath()
+    ctx.rect(0,0,w,h)
+    ctx.rect(edge.x,edge.y,edge.width,edge.height)
+    ctx.fillStyle='#04060999'
+    ctx.fill('evenodd')
+    drawExternalLinks(ctx,cam,plot)
+  }
   const hover=pointer&&{x:Math.floor(pointer.x),y:Math.floor(pointer.y)}
   const pointed = hover ? at(buildings,hover) : ''
   const placing=!drag?.single && hover && !pointed && machines[tool]
@@ -167,7 +176,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
   }
   stamp?.buildings.forEach((b,id)=>coverage(position(id),b,true))
   if(proposed.length || buildings.get(removing)?.kind==='pylon') buildings.forEach((b,id)=>{
-    if(isGridIndependent(b.kind)||b.kind==='pylon'||!insidePlot(plot,position(id),b)) return
+    if(isGridIndependent(b.kind)||b.kind==='pylon'||!withinBuildingBounds(plot,position(id),b)) return
     const next=proposed.some(p=>powered(p,id,b))||poles.some(([pole])=>powered(position(pole),id,b))
     if(next!==stats.covered.has(id)) accents.set(id,next?'#4ade80':'#fb7185')
   })
@@ -214,7 +223,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     if(!print&&!layers[l.from.mode]&&tool!==l.from.mode) return
     const c=stats.constraints[i]
     const color=stats.gates.has(i)?'#67ead7':l.reserve?(analysis?'#ffc044':'#929ba6'):c.mixed?'#fb7185':l.from.mode==='pipe'?'#38bdf8':'#fbbf24'
-    const invalid=outsideCell(plot,l)
+    const invalid=outsideCell(plot,l,buildings)
     const stroke=line===l && !lineCell?'white':state.trace && !print ? (traced.has(i)?'#ffde55':'#40464b'):
       layers.heat && !print && !l.reserve && !c.mixed ? (c.saturated?'#ff754c':stats.flow[i]?'#34d399':'#64748b'):color
     drawLink(l,stroke,invalid?'#ff4458':c.mixed?'#be123c':c.bottleneck?'#f43f5e':undefined)
@@ -258,7 +267,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     const resource = core?undefined:items[b.resource ?? r?.outputs[0]?.itemId ?? '']
     const missing=stats.nodeIssues[id]?.some(issue=>issue.kind==='missingOutput')
     const offline=stats.depot.disconnected.has(id)
-    const invalid=!insidePlot(plot,p,b) || offline || (!id && (stamp?!!error:!ghost))
+    const invalid=!withinBuildingBounds(plot,p,b) || offline || (!id && (stamp?!!error:!ghost))
     if(id && state.trace && !print && (b.resource===state.trace||stats.nominal[id]?.inputs[state.trace]||stats.nominal[id]?.outputs[state.trace])) accents.set(id,'#ffde55')
     const accent = accents.get(id) ?? (stats.restricted.has(id)||invalid || tool==='erase' && id===pointed ? '#ff4458' : missing ? '#f87171' :
       stats.mixed.has(id)?'#fb7185':!id || id===selected || id===pointed ? '#ffba22' :
@@ -393,13 +402,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     ctx.save()
     const extent=plot*sizePx
     const edge=screenBox(cam,{x:0,y:0},plot,plot)
-    ctx.beginPath()
-    ctx.rect(0,0,w,h)
-    ctx.rect(edge.x,edge.y,extent,extent)
-    ctx.fillStyle='#04060999'
-    ctx.fill('evenodd')
     drawPerimeter(ctx,edge.x,edge.y,extent)
-    drawExternalLinks(ctx,cam,plot)
     for(const p of gateCells(plot,stats.rules)) {
       ctx.save()
       align(ctx,cam,p)
@@ -411,7 +414,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
       ctx.fillText('→',.16,.68)
       ctx.restore()
     }
-    if(hover && isLine(tool) && !insidePlot(plot,hover)) {
+    if(hover && tool==='belt' && !insidePlot(plot,hover)) {
       ctx.strokeStyle='#ff4458'
       const cell=screenBox(cam,hover,1,1)
       ctx.strokeRect(cell.x,cell.y,sizePx,sizePx)

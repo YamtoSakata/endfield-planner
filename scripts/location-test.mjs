@@ -7,6 +7,9 @@ export async function testLocations(server) {
   const {placement}=await server.ssrLoadModule('/src/network.ts')
   const {size}=await server.ssrLoadModule('/src/types.ts')
   const {dockingHint}=await server.ssrLoadModule('/src/depot.ts')
+  const {limits}=await server.ssrLoadModule('/src/engine/region.ts')
+  const equipment=['miner_1','miner_2','miner_3','pump_1','pump_2','gas_pump_1',
+    'pipe_inlet','pipe_outlet','pipe_inlet_dual','pipe_outlet_dual']
   const initial=snapshot().activeId
   editor.createFactory()
   editor.moveCore({x:-14,y:-4})
@@ -17,6 +20,22 @@ export async function testLocations(server) {
     selectLocation(location)
     if(location!=='sandbox') editor.createFactory()
     assert.equal(snapshot().location,location)
+    const {plot,rules}=snapshot()
+    const {locked}=limits(rules)
+    for(const kind of equipment) {
+      assert.ok(!locked.has(kind),location+' '+kind)
+      for(const x of [6,-4,plot-1]) {
+        build(kind,x,10)
+        const key=x+',10'
+        assert.equal(snapshot().buildings.get(key)?.kind,kind,location+' '+key)
+        assert.equal(snapshot().stats.outside,0)
+        assert.ok(!can(kind,x+1,10))
+        click({x,y:10})
+        rotate()
+        assert.equal(snapshot().buildings.get(key).rotation,90)
+        remove(key)
+      }
+    }
     for(const kind of ['loader_1','unloader_1','source','sink']) {
       if(kind==='loader_1' || kind==='unloader_1') {
         const angle=kind==='loader_1'?180:0
@@ -33,6 +52,34 @@ export async function testLocations(server) {
     }
     assert.equal(snapshot().stats.depot.missing,location==='wuling')
   }
+  selectLocation('pass')
+  build('pylon',0,13)
+  build('pump_1',-4,10)
+  click({x:-4,y:10})
+  configure({resource:'item_liquid_water'})
+  build('pipe_outlet',3,10)
+  choose('pipe')
+  connect({x:-2,y:11})
+  connect({x:-1,y:11})
+  connect({x:-1,y:11})
+  connect({x:3,y:11})
+  assert.deepEqual(snapshot().stats.flow,[snapshot().tech.depotIn])
+  assert.equal(snapshot().stats.outside,0)
+  editor.toggleAnalysis()
+  assert.ok(!snapshot().analysis.findings.some(f=>f.text==='Объект выходит за пределы площадки AIC'))
+  editor.toggleAnalysis()
+  for(const key of ['-4,10','3,10','0,13']) remove(key)
+  build('pylon',36,13)
+  build('pipe_inlet',34,10)
+  click({x:34,y:10})
+  configure({resource:'item_liquid_water'})
+  build('pipe_outlet_dual',41,10)
+  choose('pipe')
+  connect({x:36,y:11})
+  connect({x:41,y:11})
+  assert.deepEqual(snapshot().stats.flow,[snapshot().tech.depotOut])
+  assert.equal(snapshot().stats.outside,0)
+  for(const key of ['34,10','41,10','36,13']) remove(key)
   selectLocation('wuling')
   build('depot_section',12,4)
   assert.ok(snapshot().stats.depot.disconnected.has('12,4'))
