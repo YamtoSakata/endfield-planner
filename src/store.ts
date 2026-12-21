@@ -8,12 +8,13 @@ import { autoRecipes } from './engine/solver'
 import { placeCore } from './core'
 import { availableItems, isCore } from './data/database'
 import { defaultLocation, externalSocket, locationIds, locations, insidePlot, isPlotSize, isWuling, outsideCell, outsideCount, type LocationId } from './plot'
-import { at, key, position, type Building, type Point, type Tool } from './types'
+import { at, key, position, size, type Building, type Point, type Tool } from './types'
 import { simulate } from './simulation'
 import { analyze, type Analysis, type Finding } from './engine/analysis'
 import { presets, validSetting, type Stage, type Technology } from './technology'
-import { boxSelect, destinationBlock, placementError, selection, transform, type Block, type Selection } from './selection'
+import { blockOf, boxSelect, destinationBlock, placementError, selection, transform, type Block, type Selection } from './selection'
 
+type BuildingMove={id:string; building:Building; offset:Point; group:Selection|null}
 const library=openLibrary()
 function regionalRules(plot:number) {
   return loadRules(plot===40||plot===70?'domain_1':'domain_2')
@@ -49,6 +50,7 @@ function loadFactory(factory:Blueprint,factories:Blueprint[]) {
   return {
     factories,activeId:id,stage,custom,plot,location,trace:'',viewReset:{},
     notice:'', corePort:-1, analysis:null as Analysis|null, focus:null as Finding|null, group:null as Selection|null,
+    moving:null as BuildingMove|null,
     links, line:null as Link|null, lineCell:null as Point|null, start:null as Port|null, hint:'', draft:{} as LineSettings,
     ...evaluateFactory(factory), tool:'select', selected:'', rotation:0, zoom:1,
   }
@@ -60,6 +62,7 @@ function subscribe(fn: () => void) {
   return () => { listeners.delete(fn) }
 }
 function update(change: Partial<typeof state>,requireSaved=false) {
+  if(state.moving && (change.buildings || change.links || change.tool)) change.moving=null
   if(change.line===null) change.lineCell=null
   const rules=change.rules??state.rules
   if (!change.stats && (change.buildings || change.links || change.rules))
@@ -259,12 +262,31 @@ function commitGroup(group:Selection,block:Block,transformed=false) {
   const links=[...group.base.links,...block.links]
   update({buildings,links,group:{...group,block,rejected:undefined,original:undefined,mode:'selected'},notice:''})
 }
-export function moveBuilding(p:Point,grab:Point) {
-  const group=boxSelect(state,grab,grab)
+export function beginBuildingMove(id:string,grab:Point) {
+  const building=state.buildings.get(id)
+  if(!building) return
+  const origin=position(id)
+  const offset={x:grab.x-origin.x,y:grab.y-origin.y}
+  const group=isCore(building.kind)?null:boxSelect(state,grab,grab)
+  update({moving:{id,building,offset,group}})
+}
+export function cancelBuildingMove() {
+  if(state.moving) update({moving:null})
+}
+export function buildingDestination({building,offset}:BuildingMove,p:Point) {
+  const target={x:Math.floor(p.x)-offset.x,y:Math.floor(p.y)-offset.y}
+  return blockOf({buildings:new Map([[key(target),building]]),links:[]})
+}
+export function moveBuilding(p:Point) {
+  const {moving}=state
+  if(!moving) return
+  const {id,building,group}=moving
+  const block=buildingDestination(moving,p)
+  const turned=building.rotation!==state.buildings.get(id)?.rotation
+  if(isCore(building.kind)) return moveCore(block.origin,turned?building.rotation:undefined)
   if(!group || group.block.buildings.size!==1 || group.block.links.length) return
-  const block=destinationBlock(group,p,grab)
   const selected=key(block.origin)
-  if(selected===key(group.block.origin)) return
+  if(selected===id && !turned) return
   const error=placementError(group,block,state.plot)
   if(error) return notify(error)
   update({...group.base,buildings:new Map([...group.base.buildings,...block.buildings]),
@@ -352,6 +374,13 @@ export function configure(change: Partial<Pick<Building,'recipe'|'resource'|'rot
   update({buildings:new Map(buildings).set(selected,next),links})
 }
 export function rotate() {
+  const {moving}=state
+  if(moving) {
+    const {building,offset}=moving
+    // Keep the grabbed cell under the pointer as the footprint turns clockwise.
+    const next={x:size(building).h-1-offset.y,y:offset.x}
+    return update({moving:{...moving,offset:next,building:{...building,rotation:(building.rotation+90)%360}}})
+  }
   if(state.tool==='box') return transformGroup('rotate')
   const item = state.buildings.get(state.selected)
   if(isLine(state.tool)||state.line||state.tool==='erase') return

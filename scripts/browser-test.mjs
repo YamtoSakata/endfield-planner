@@ -56,6 +56,9 @@ await changeLanguage('ru')
 const canvas=document.querySelector('canvas')
 // Synthetic pointers have no native capture session.
 canvas.setPointerCapture=()=>{}
+const key=name=>{
+  for(const type of ['keydown','keyup']) document.dispatchEvent(new KeyboardEvent(type,{key:name,bubbles:true,cancelable:true}))
+}
 const click=async(x=500,y=300,button=0)=>{
   for(const name of ['pointerdown','pointerup']) {
     canvas.dispatchEvent(new PointerEvent(name,{clientX:x,clientY:y,pointerId:1,button}))
@@ -69,18 +72,19 @@ const doubleClick=async(x,y)=>{
   await wait()
   if(!document.querySelector('.line-panel')?.textContent.includes('Выбрана вся ветка')) throw Error('branch selection')
 }
-const drag=async(x,y,dx,dy,button=0)=>{
+const drag=async(x,y,dx,dy,button=0,onMove)=>{
   for(const [name,t] of [['pointerdown',0],['pointermove',1],['pointerup',1]]) {
     canvas.dispatchEvent(new PointerEvent(name,{clientX:x+t*dx,clientY:y+t*dy,pointerId:1,button}))
     await wait()
+    if(name==='pointermove') await onMove?.()
   }
 }
 const middle=()=>[canvas.clientWidth/2,Math.round((document.querySelector('header').getBoundingClientRect().bottom+document.querySelector('footer').getBoundingClientRect().top)/2)]
 // Keep the existing screen-coordinate fixtures at 40 px/cell, with the
 // sandbox core to the left of the test graph.
-const prepareSandbox=async()=>{
+const prepareSandbox=async(onMove)=>{
   const [x,y]=middle()
-  await drag(x,y,-400,0)
+  await drag(x,y,-400,0,0,onMove)
   if(blueprint().buildings[0][0]!=='-14,-4') throw Error('drag core')
   await drag(x,y,20-x,20-y,1)
   await tool('select')
@@ -136,7 +140,7 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
   if(blueprint().links.length!==1) throw Error('unloader belt '+connectedLayout)
   await drag(540,180,120,0)
   if(JSON.stringify(blueprint())!==connectedLayout) throw Error('direct belt drag')
-  await drag(540,340,0,-240)
+  await drag(540,340,0,-240,0,()=>key('r'))
   if(JSON.stringify(blueprint())!==connectedLayout) throw Error('blocked building drag')
   await click(540,180)
   const stage=document.querySelector('header select[name=stage]')
@@ -230,9 +234,6 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
   await tool('belt')
   await click(540,390)
   await click(540,430)
-  const key=name=>{
-    for(const type of ['keydown','keyup']) document.dispatchEvent(new KeyboardEvent(type,{key:name,bubbles:true,cancelable:true}))
-  }
   key('Tab')
   await wait()
   if(!document.querySelector('#manual')?.textContent.includes('Линия не доведена до потребителя (тупик)')) throw Error('dead end')
@@ -658,15 +659,30 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
   if(blueprint().buildings.some(([,b])=>b.kind==='pump_1')) throw Error('erase tool')
   await menu()
   await press('.new-factory')
-  await prepareSandbox()
+  await prepareSandbox(()=>key('r'))
+  if(blueprint().buildings[0][1].rotation!==90) throw Error('rotate PAC during drag')
   await tool('pipe_inlet_dual')
+  await click(260,260)
+  await tool('select')
+  const beforeDrag=JSON.stringify(blueprint())
+  await drag(260,260,240,0,0,async()=>{
+    document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyR',key:'к',bubbles:true}))
+    await wait()
+    if(!document.querySelector('.dock-status').textContent.includes('90°') || JSON.stringify(blueprint())!==beforeDrag)
+      throw Error('drag rotation preview')
+    key('Escape')
+  })
+  if(JSON.stringify(blueprint())!==beforeDrag) throw Error('cancel rotated drag')
+  await drag(260,260,240,0,0,()=>press('.quick [aria-keyshortcuts="R"]'))
+  if(!blueprint().buildings.some(([id,b])=>id==='8,6' && b.rotation===90)) throw Error('rotate dragged corner with toolbar')
+  await drag(500,260,-240,0,0,()=>{for(let turn=0;turn<3;turn++) key('r')})
+  if(JSON.stringify(blueprint())!==beforeDrag) throw Error('reverse dragged corner with R')
   for(const [kind,file,depth] of [['pipe_inlet','pipe_inlet.png',3],['pipe_outlet','pipe_outlet.png',3],
       ['pipe_inlet_dual','pipe_dist_inlet.png',5],['pipe_outlet_dual','pipe_dist_outlet.png',5]]) {
     const card=document.querySelector('[data-kind="'+kind+'"]')
     if(!card.querySelector('img')?.src.endsWith('/images/'+file) || card.querySelector('small').textContent!=='3×'+depth)
       throw Error('pipe card '+kind)
   }
-  await click(260,260)
   await click(260,260)
   key('R')
   await wait()

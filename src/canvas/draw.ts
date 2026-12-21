@@ -5,15 +5,15 @@ import {isLine,junctionMode,corePortLine,outletResource,ports,lineAt,linePath,pl
 import { align, screen, screenBox } from './camera'
 import { isDepotLink } from '../depot'
 import { CELL, at, key, size, position, type Camera, type Point, type Building } from '../types'
-import { preview, snapshot, visibleLineAt } from '../store'
-import { coreSize, isGridIndependent, isCore, items, machines, recipeById } from '../data/database'
+import { buildingDestination, preview, snapshot, visibleLineAt } from '../store'
+import { isGridIndependent, isCore, items, machines, recipeById } from '../data/database'
 import { placeCore } from '../core'
 import { format } from '../simulation'
 import { drawAnalysis } from './analysis'
 import { drawIcon, drawProducts } from './indicators'
 import { insidePlot, outsideCell, withinBuildingBounds } from '../plot'
 import { drawForgeZones, drawPerimeter, drawExternalLinks } from './zones'
-import { splitBox, destinationBlock, placementCheck, type Selection, type Block } from '../selection'
+import { splitBox, destinationBlock, placementCheck, type Block } from '../selection'
 
 const images = new Map<string,HTMLImageElement>()
 function imageFor(url:string) {
@@ -37,8 +37,8 @@ export async function preloadIcons(urls:Set<string>) {
 }
 
 type PrintView={state:ReturnType<typeof snapshot>; width:number; height:number}
-export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point | null, repaint:()=>void, moving?:Point,
-  drag?:{box?:Point;grab?:Point;single?:Selection}, print?:PrintView) {
+export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point | null, repaint:()=>void,
+  drag?:{box?:Point;grab?:Point}, print?:PrintView) {
   const state=print?.state??snapshot()
   const { buildings, stats, rotation, plot, links, lineCell, tech } = state
   const analysis=print?null:state.analysis
@@ -81,12 +81,16 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
   }
   const hover=pointer&&{x:Math.floor(pointer.x),y:Math.floor(pointer.y)}
   const pointed = hover ? at(buildings,hover) : ''
-  const placing=!drag?.single && hover && !pointed && machines[tool]
-  const group=tool==='box'?state.group:drag?.single
-  const stamp=group && pointer && (drag?.grab || group.mode!=='selected')?destinationBlock(group,pointer,drag?.grab):group?.rejected
+  const moving=print?null:state.moving
+  const placing=!moving && hover && !pointed && machines[tool]
+  const group=moving?.group??(tool==='box'?state.group:null)
+  const stamp=moving && pointer?buildingDestination(moving,pointer):
+    group && pointer && (drag?.grab || group.mode!=='selected')?destinationBlock(group,pointer,drag?.grab):group?.rejected
   const check=group && stamp?placementCheck(group,stamp,plot):undefined
+  const movingCore=moving && isCore(moving.building.kind)
+  const blockedCore=movingCore && stamp && !placeCore(buildings,links,plot,stamp.origin,moving.building.rotation)
   const plan=placing?planPlacement(buildings,links,hover,{kind:tool,rotation},plot,stats.depot):undefined
-  const error=check?.error??plan?.error
+  const error=blockedCore?t('movingRequiresAFree99'):check?.error??plan?.error
   const ghost=plan?.result
   const line=!analysis&&!print&&state.line, start=!analysis&&!print&&state.start
   ctx.save()
@@ -421,17 +425,6 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     }
     ctx.restore()
   }
-  if(moving) {
-    const valid=placeCore(buildings,links,plot,moving)
-    ctx.save()
-    ctx.strokeStyle=valid?'#6ee7b7':'#ff4458'
-    ctx.fillStyle=ctx.strokeStyle+'33'
-    ctx.lineWidth=3
-    const {x,y}=screenBox(cam,moving,coreSize,coreSize),side=coreSize*sizePx
-    ctx.fillRect(x,y,side,side)
-    ctx.strokeRect(x,y,side,side)
-    ctx.restore()
-  }
   if(analysis) drawAnalysis(ctx,cam,hover,url=>bitmap(url,repaint))
   if (placing) tile(hover,ghost?.building??{kind:tool,rotation})
   function highlight(block:Block,color:string) {
@@ -499,7 +492,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     forEachLayer(stamp.links,l=>drawLink(l,l.from.mode==='pipe'?'#65d6ff':'#ffce57'))
     ctx.restore()
     stamp.buildings.forEach((b,id)=>tile(position(id),b))
-    highlight(stamp,error?'#ff4458':'#ffde55')
+    highlight(stamp,error?'#ff4458':movingCore?'#6ee7b7':'#ffde55')
     if(check?.cells.size) {
       ctx.save()
       ctx.fillStyle='#ff253a99'

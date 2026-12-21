@@ -109,7 +109,7 @@ export async function renderGuide(state:State) {
   ctx.beginPath()
   ctx.rect(0,0,mapWidth,mapHeight)
   ctx.clip()
-  draw(ctx,cam,null,()=>{},undefined,undefined,{state,width:mapWidth,height:mapHeight})
+  draw(ctx,cam,null,()=>{},undefined,{state,width:mapWidth,height:mapHeight})
   if(!plot) {
     ctx.strokeStyle='#ffca35'
     ctx.lineWidth=2

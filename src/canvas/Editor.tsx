@@ -4,8 +4,7 @@ import {isCore} from '../data/database'
 import { RotateCw } from 'lucide-react'
 import { rotateView, screen, world } from './camera'
 import { useEffect, useRef, useState } from 'react'
-import { boxSelect, type Selection } from '../selection'
-import { connect, moveBuilding, moveCore, erase, choose, click, remove, selectLine, rotate, setZoom, snapshot, toggleAnalysis, toggleReport, useEditor, visibleLineAt } from '../store'
+import { beginBuildingMove, cancelBuildingMove, connect, moveBuilding, erase, choose, click, remove, selectLine, rotate, setZoom, snapshot, toggleAnalysis, toggleReport, useEditor, visibleLineAt } from '../store'
 import { copyGroup, deleteGroup, moveGroup, pasteGroup, placeGroup, selectBox, transformGroup } from '../store'
 import { targetCenter } from './analysis'
 import type { Finding } from '../engine/analysis'
@@ -30,7 +29,7 @@ export function Editor() {
     const cam = { x: 0, y: 0, zoom: snapshot().zoom, angle:0 }
     let hover: Point | null = null
     let deleteHeld=false
-    let drag: { start: PointerEvent; origin: Point; moved: boolean; finishing:boolean; deleting:boolean; pan:boolean; core?:Point; outlet?:Point; box?:Point; grab?:Point; single?:Selection } | null = null
+    let drag: { start: PointerEvent; origin: Point; moved: boolean; finishing:boolean; deleting:boolean; pan:boolean; building?:{id:string;grab:Point}; outlet?:Point; box?:Point; grab?:Point } | null = null
     function inGroup(p:Point) {
       const group=snapshot().group
       return group?.mode==='selected' && (at(group.block.buildings,p) || lineAt(group.block.links,p))
@@ -65,8 +64,7 @@ export function Editor() {
     function paint() {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(time => {
-        draw(ctx, cam, hover, paint, drag?.core && drag.moved && hover ? destination(hover,drag.core) : undefined,
-          drag?.moved?drag:undefined)
+        draw(ctx, cam, hover, paint, drag?.moved?drag:undefined)
         if(!animation) animate(time)
       })
     }
@@ -164,8 +162,10 @@ export function Editor() {
       const p=point(e)
       return {x:Math.floor(p.x),y:Math.floor(p.y)}
     }
-    function destination(p:Point,offset:Point) {
-      return {x:Math.floor(p.x)-offset.x,y:Math.floor(p.y)-offset.y}
+    function startDrag() {
+      if(!drag || drag.moved) return
+      drag.moved=true
+      if(drag.building) beginBuildingMove(drag.building.id,drag.building.grab)
     }
     canvas.oncontextmenu = e => e.preventDefault()
     canvas.ondblclick = e => {
@@ -192,21 +192,20 @@ export function Editor() {
       if(e.button===0 && tool!=='box' && tool!=='erase' && !isLine(tool) && !analysis && !deleteHeld) {
         const p=cell(e), id=at(buildings,p)
         const b=buildings.get(id)
-        if(b && isCore(b.kind)) {
-          if(ports(id,b).some(v=>v.out && key(v)===key(p))) drag.outlet=p
-          else drag.core=destination(p,position(id))
-        } else if(b) drag.grab=p
+        if(b && isCore(b.kind) && ports(id,b).some(v=>v.out && key(v)===key(p))) drag.outlet=p
+        else if(b) {
+          drag.building={id,grab:p}
+          hover=point(e)
+        }
         else if(tool==='select' && !visibleLineAt(p)) drag.pan=true
       }
     }
     canvas.onpointermove = e => {
       if (drag) {
         const { start, origin } = drag
+        if(e.pointerId!==start.pointerId) return
         const dx = e.clientX - start.clientX, dy = e.clientY - start.clientY
-        if (Math.hypot(dx,dy) >= 4) drag.moved = true
-        if(drag.moved && drag.grab && !drag.single && snapshot().tool!=='box') {
-          drag.single=boxSelect(snapshot(),drag.grab,drag.grab)??undefined
-        }
+        if (Math.hypot(dx,dy) >= 4) startDrag()
         if(drag.moved && drag.outlet && snapshot().tool==='select') {
           choose('belt')
           connect(drag.outlet)
@@ -222,17 +221,18 @@ export function Editor() {
         const {buildings,tool,analysis}=snapshot()
         canvas.style.cursor=!analysis && (tool==='box'?inGroup(cell(e)):
           tool!=='erase' && !isLine(tool) && at(buildings,cell(e)))?'grab':''
-      } else if((drag.core || drag.grab) && drag.moved) canvas.style.cursor='grabbing'
+      } else if((drag.building || drag.grab) && drag.moved) canvas.style.cursor='grabbing'
       paint()
     }
     function release() {
+      cancelBuildingMove()
       drag = null
       canvas.style.cursor = ''
       paint()
     }
-    canvas.onpointercancel = release
+    canvas.onpointercancel = e => { if(drag?.start.pointerId===e.pointerId) release() }
     canvas.onpointerup = e => {
-      if (!drag) return
+      if (!drag || drag.start.pointerId!==e.pointerId) return
       if(snapshot().analysis || drag.pan && drag.moved) return release()
       if(snapshot().tool==='box' && drag.start.button===0) {
         if(drag.grab) {
@@ -241,8 +241,7 @@ export function Editor() {
         else click(cell(e))
       } else if(drag.deleting && drag.start.button===0) {
         if(!drag.moved) erase(cell(e))
-      } else if(drag.moved && drag.single && drag.grab) moveBuilding(point(e),drag.grab)
-      else if(drag.moved && drag.core) moveCore(destination(point(e),drag.core))
+      } else if(drag.moved && drag.building) moveBuilding(point(e))
       else if(drag.start.button===0&&isLine(snapshot().tool)) {
         if(snapshot().start&&(drag.finishing||drag.moved)) {
           connect(point(e))
@@ -354,7 +353,12 @@ export function Editor() {
         if(e.key==='Escape') toggleAnalysis()
         return
       }
-      if(drag?.core || (drag?.grab && snapshot().tool!=='box')) {
+      if(drag?.building) {
+        if(r && !e.shiftKey) {
+          e.preventDefault()
+          startDrag()
+          rotate()
+        }
         if(e.key==='Escape') release()
         return
       }

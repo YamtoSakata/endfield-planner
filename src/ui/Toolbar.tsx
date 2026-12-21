@@ -37,7 +37,7 @@ const tools = [
 ] as const
 
 function Dock({category,setCategory}:{category:number;setCategory:(n:number)=>void}) {
-  const {tool,rotation,selected,buildings,line,lineCell,zoom,tech,group,rules}=useEditor()
+  const {tool,rotation,selected,buildings,line,lineCell,zoom,tech,group,rules,moving}=useEditor()
   const blocked=rules.enabled?limits(rules).locked:undefined
   const strip=useRef<HTMLDivElement>(null)
   const [scroll,setScroll]=useState({left:false,right:false})
@@ -53,8 +53,8 @@ function Dock({category,setCategory}:{category:number;setCategory:(n:number)=>vo
   },[category])
   const shift=(d:number)=>strip.current!.scrollBy({left:d*strip.current!.clientWidth*.8,behavior:'smooth'})
   const selectedKind=buildings.get(selected)?.kind
-  const angle=buildings.get(selected)?.rotation??rotation
-  const current=machines[tool]??machines[selectedKind??'']
+  const angle=moving?.building.rotation??buildings.get(selected)?.rotation??rotation
+  const current=moving?machines[moving.building.kind]:machines[tool]??machines[selectedKind??'']
   const canDelete=selected || line || group?.mode==='selected'
   return <footer className="dock">
     <div className="dock-status">
@@ -82,7 +82,7 @@ function Dock({category,setCategory}:{category:number;setCategory:(n:number)=>vo
           title={id==='box'?t('massSelection')+' · X':t(label)} aria-keyshortcuts={shortcut} onClick={()=>choose(id)}>
           <Symbol size={23}/>{t(label)}<kbd>{shortcut==='Escape'?'ESC':shortcut}</kbd>
         </button>)}
-        <button aria-keyshortcuts="R" onClick={rotate} disabled={!!line||isLine(tool)||tool==='erase'||(tool==='select'&&!selected)||(tool==='box'&&!group)}>
+        <button aria-keyshortcuts="R" onClick={rotate} disabled={!moving && (!!line||isLine(tool)||tool==='erase'||(tool==='select'&&!selected)||(tool==='box'&&!group))}>
           <RotateCw size={22}/>{t('rotateLabel')}<kbd>R</kbd>
         </button>
         <button data-tool="erase" aria-pressed={tool==='erase'} aria-keyshortcuts="Delete"
