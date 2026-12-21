@@ -277,7 +277,7 @@ export function Editor() {
     canvas.onwheel = e => {
       e.preventDefault()
       cancelAnimationFrame(flight)
-      if (drag) return
+      if (drag && !drag.building && !drag.grab) return
       const delta = e.deltaY * (e.deltaMode ? 16 : 1)
       const zoom = Math.min(4, Math.max(.025, cam.zoom * Math.exp(-delta * .0015)))
       cam.x = e.clientX - (e.clientX - cam.x) * zoom / cam.zoom

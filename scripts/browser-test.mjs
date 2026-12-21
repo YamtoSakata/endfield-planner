@@ -72,6 +72,10 @@ const doubleClick=async(x,y)=>{
   await wait()
   if(!document.querySelector('.line-panel')?.textContent.includes('Выбрана вся ветка')) throw Error('branch selection')
 }
+const wheelAt=async(clientX,clientY,deltaY)=>{
+  canvas.dispatchEvent(new WheelEvent('wheel',{clientX,clientY,deltaY}))
+  await wait()
+}
 const drag=async(x,y,dx,dy,button=0,onMove)=>{
   for(const [name,t] of [['pointerdown',0],['pointermove',1],['pointerup',1]]) {
     canvas.dispatchEvent(new PointerEvent(name,{clientX:x+t*dx,clientY:y+t*dy,pointerId:1,button}))
@@ -114,8 +118,15 @@ await prepareSandbox()
 await tool('furnance_1')
 await click()
 if(document.querySelector('[data-tool=erase] kbd')?.textContent!=='Del/ПКМ') throw Error('delete shortcut')
-await drag(540,340,80,40)
+const doubleZoom=-Math.log(2)/.0015
+const beforeZoomDrag=JSON.stringify(blueprint())
+await drag(540,340,80,40,0,async()=>{
+  await wheelAt(620,380,doubleZoom)
+  if(!document.querySelector('.dock-status').textContent.includes('200%') || JSON.stringify(blueprint())!==beforeZoomDrag)
+    throw Error('zoom map while holding building')
+})
 if(!blueprint().buildings.some(([id,b])=>id==='14,8' && b.kind==='furnance_1')) throw Error('drag building')
+await wheelAt(620,380,-doubleZoom)
 await drag(620,380,-80,-40)
 await click()
 document.querySelector('[title="furnance_iron_nugget_1"]').click()
@@ -265,14 +276,10 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
   if(blueChannel<=redChannel) throw Error('pipe below belt')
   await click(380,220,2)
   if(JSON.stringify(blueprint())!==JSON.stringify(workingFactory)) throw Error('crossing cleanup')
-  const wheel=async deltaY=>{
-    canvas.dispatchEvent(new WheelEvent('wheel',{clientX:540,clientY:340,deltaY}))
-    await wait()
-  }
   const baseSize=spriteSize
-  await wheel(400)
+  await wheelAt(540,340,400)
   if(Math.abs(spriteSize/baseSize-Math.exp(-.6))>.001) throw Error('item zoom')
-  await wheel(-400)
+  await wheelAt(540,340,-400)
   // Stop a working belt by removing the sink. Force a repaint while
   // stopped to verify that the same items remain in the same positions.
   await tool('select')
@@ -926,9 +933,12 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
       canvas.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF',key:'а',bubbles:true}))
       await wait()
       if(!counter()?.includes('Перенос') || JSON.stringify(blueprint())!==originalBlock) throw Error('flip preview during drag')
+      await wheelAt(x,y,-doubleZoom)
+      if(!document.querySelector('.dock-status').textContent.includes('50%')) throw Error('zoom out while moving group')
     }
   }
   const mirroredPipe=blueprint().links[0]
+  await wheelAt(500,260,doubleZoom)
   if(mirroredPipe.from.id!=='16,5' || mirroredPipe.from.side!==2 || mirroredPipe.cells[0].x!==15)
     throw Error('flip while dragging pipe')
   await press('[aria-label="Переместить"]')
