@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 export async function testCore(server) {
   const {newFactory,openLibrary}=await server.ssrLoadModule('/src/blueprint.ts')
-  const {isCore,availableItems}=await server.ssrLoadModule('/src/data/database.ts')
+  const {isCore,availableItems,resources}=await server.ssrLoadModule('/src/data/database.ts')
   const {ports,placement,outletResource,route,corePortLine}=await server.ssrLoadModule('/src/network.ts')
   const {size,fits,position}=await server.ssrLoadModule('/src/types.ts')
   const {simulate}=await server.ssrLoadModule('/src/simulation.ts')
@@ -19,13 +19,13 @@ export async function testCore(server) {
     assert.ok(fits(factory.buildings,position(id),b,id))
     return id
   }
+  const solids=resources.filter(i=>i.phase==='solid')
+  for(const kind of ['unloader_1','pac','sub_pac']) assert.deepEqual(availableItems(kind),solids)
   for(const [plot,x] of [[0,-4],[40,15],[50,20],[65,28],[70,30],[80,35]]) {
     const factory=newFactory('Test',plot)
     const id=core(factory)
     assert.equal(id,x+','+x)
     const b=factory.buildings.get(id)
-    assert.deepEqual(availableItems(b.kind),availableItems('unloader_1'))
-    assert.ok(availableItems(b.kind).every(i=>i.phase==='solid'))
     for(const rotation of [0,90,180,270]) {
       const sockets=ports(id,{...b,rotation})
       assert.equal(sockets.length,20)
@@ -100,7 +100,6 @@ export async function testCore(server) {
   }
   editor.createFactory()
   assert.equal(core(),'-4,-4')
-  const solids=availableItems('pac').slice(0,6)
   const coreOutputs=()=>ports(core(),snapshot().buildings.get(core())).filter(p=>p.out)
   const initial=coreOutputs()
   initial.forEach((p,i)=>configureOutlet(p,solids[i].id))

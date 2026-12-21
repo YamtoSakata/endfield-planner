@@ -153,7 +153,7 @@ export const isGridIndependent=(kind:string)=>isBeltDepot(kind)||kind==='depot_p
 export function availableItems(kind:string) {
   if(machines[kind].pipeDepot) return resources.filter(i=>i.phase!=='solid')
   if(kind==='pump_1') return resources.filter(i=>i.phase==='liquid')
-  const provider=isCore(kind)?'unloader_1':kind
-  return resources.filter(i=>kind==='source' || i.sourceFacility===provider)
+  if(kind==='unloader_1'||isCore(kind)) return resources.filter(i=>i.phase==='solid')
+  return resources.filter(i=>kind==='source' || i.sourceFacility===kind)
 }
 
