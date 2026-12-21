@@ -41,6 +41,15 @@ export async function testCollision(server) {
   assert.ok(!can({...depot,links:[line(['1,5','1,6'])]},'0,4','unloader_1'))
 
   for(const mode of ['belt','pipe']) {
+    const horizontal=line(['3,2','4,2','5,2'],mode)
+    const vertical=line(['4,1','4,2','4,3'],mode==='belt'?'pipe':'belt')
+    const crossed=layout({},[horizontal,vertical])
+    assert.equal(checkPlacement(empty,crossed,0).error,undefined)
+    assert.equal(checkPlacement(layout({},[horizontal]),layout({},[vertical]),0).error,undefined)
+    assert.ok(!can(crossed,'4,2','bridge'))
+    assert.ok(checkPlacement(crossed,layout({},[line(['4,2'],mode)]),0).error)
+    assert.ok(checkPlacement(empty,layout({},[...crossed.links,line(['4,2'],mode)]),0).error)
+    assert.deepEqual(route(empty.buildings,[horizontal],vertical.from,vertical.to),vertical.cells)
     const map=layout({'0,0':unit('splitter'),'6,0':unit('merger'),'2,0':unit('splitter')},
       [line(['4,-1','4,0','4,1'],mode)])
     const from=ports('0,0',map.buildings.get('0,0'),mode)[0]

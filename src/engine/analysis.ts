@@ -1,12 +1,11 @@
 import { language } from '../i18n'
 import { gasName } from '../data/database'
 import { t, onLanguageChange } from '../i18n'
-import { isBeltDepot, isCore, items, machines, recipeById } from '../data/database'
+import { isGridIndependent, isCore, items, machines, recipeById } from '../data/database'
 import { laneKey, outletName, type Link, type Port } from '../network'
 import { format, simulate } from '../simulation'
 import { depotLimit, limitNames, type Technology } from '../technology'
 import { position, type Building, type Point } from '../types'
-import { isDepotLink } from '../depot'
 import { insidePlot, outsideCell, type PlotSize } from '../plot'
 
 type Stats = ReturnType<typeof simulate>
@@ -165,7 +164,7 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
     if(!insidePlot(plot,position(id),b)) reportOutside(id)
     if(stats.depot.disconnected.has(id)) hit(id,t('depotDisconnected'),t('connectTheObjectToAnActive'),{critical:true})
     else if(!stats.covered.has(id)) hit(id,t('noPower'),t('placeAnElectricPylonCloserTo'),{critical:true})
-    else if(halted && !isBeltDepot(b.kind) && !isDepotLink(b.kind) && f.role!=='belt' && b.kind!=='pylon')
+    else if(halted && !isGridIndependent(b.kind) && b.kind!=='pylon')
       hit(id,t('noPower'),(t('equipmentStoppedPowerShortfallOf')+' ')+format(stats.power)+(' '+t('kwLabel')),{critical:true})
     else if(stats.restricted.has(id)) hit(id,'АПК / AIC',language==='ru'?'Проверьте регион, исследования и лимит зданий':'Check region, research and building limits',{critical:true})
     else if(n && !n.active && r.gasEnv) hit(id,t('gasEnvironment'),t('requiresGasEnvironment')+gasName(r.gasEnv!)+(' '+t('andAFullyLoadedGasDispersing')),{critical:true})

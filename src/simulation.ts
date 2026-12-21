@@ -3,9 +3,9 @@ import { blocked, type Rules } from './engine/region'
 import { powered } from './engine/coverage'
 import { language } from './i18n'
 import { solveFactory } from './engine/solver'
-import { depotNetwork, isDepotLink } from './depot'
+import { depotNetwork } from './depot'
 import { insidePlot, outsideCount, type PlotSize } from './plot'
-import { isBeltDepot, machines } from './data/database'
+import { isGridIndependent, machines } from './data/database'
 import { position, type Building } from './types'
 import { type Link } from './network'
 import { presets, type Technology } from './technology'
@@ -18,7 +18,7 @@ export function simulate(buildings:Map<string,Building>, links:Link[]=[], tech:T
   const depot=depotNetwork(buildings,plot)
   const pylons=all.filter(([id,b])=>b.kind==='pylon' && insidePlot(plot,position(id),b)).map(([id])=>position(id))
   const covered=new Set(all.filter(([id,b])=>{
-    if(isBeltDepot(b.kind)||isDepotLink(b.kind)||machines[b.kind].role==='belt') return true
+    if(isGridIndependent(b.kind)) return true
     return insidePlot(plot,position(id),b) && pylons.some(p=>powered(p,id,b))
   }).map(([id])=>id))
   const restricted=blocked(buildings,rules)

@@ -1,7 +1,8 @@
 import { validGraph } from './blueprint'
 import { isCore } from './data/database'
-import { blockOf, occupiedCells, type Block, type Layout } from './selection'
-import { key, type Building } from './types'
+import { validOccupancy } from './engine/collision'
+import { blockOf, type Block, type Layout } from './selection'
+import type { Building } from './types'
 
 export type MiniBlueprint = {name:string; block:Block}
 type StoredMini = {name:string; buildings:[string,Building][]; links:Layout['links']}
@@ -14,11 +15,7 @@ export function readMinis():MiniBlueprint[] {
     const layout={buildings:new Map(buildings),links}
     if(!name.trim() || layout.buildings.size!==buildings.length || !validGraph(layout.buildings,links) ||
        [...layout.buildings.values()].some(b=>isCore(b.kind))) throw Error()
-    const seen=new Set<string>()
-    for(const p of occupiedCells(layout)) {
-      if(seen.has(key(p))) throw Error()
-      seen.add(key(p))
-    }
+    if(!validOccupancy(layout)) throw Error()
     const block=blockOf(layout)
     if(!block.count) throw Error()
     return {name,block}

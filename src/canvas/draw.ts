@@ -1,12 +1,12 @@
 import { gateCells } from '../engine/gates'
 import { field, gasCoverage, powered } from '../engine/coverage'
 import { t } from '../i18n'
-import {isLine,junctionMode,corePortLine,outletResource,ports,lineAt,linePath,planPlacement,type Link,type Port} from '../network'
+import {isLine,junctionMode,corePortLine,outletResource,ports,lineAt,linePath,planPlacement,forEachLayer,type Link,type Port} from '../network'
 import { align, screen, screenBox } from './camera'
 import { isDepotLink } from '../depot'
 import { CELL, at, key, size, position, type Camera, type Point, type Building } from '../types'
-import { preview, snapshot } from '../store'
-import { coreSize, isBeltDepot, isCore, items, machines, recipeById } from '../data/database'
+import { preview, snapshot, visibleLineAt } from '../store'
+import { coreSize, isGridIndependent, isCore, items, machines, recipeById } from '../data/database'
 import { placeCore } from '../core'
 import { format } from '../simulation'
 import { drawAnalysis } from './analysis'
@@ -120,17 +120,29 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
   function coverage(p:Point,b:Building,preview=false,focus=false) {
     const gas=b.kind==='vaporizer_1'
     if(!gas && b.kind!=='pylon') return
-    if(print || (!preview&&!focus&&!(gas?layers.gas:layers.power))) return
+    if(print?!gas:!preview&&!focus&&!(gas?layers.gas:layers.power)) return
     const {x,y,side}=field(p,gas)
     const env=recipeById[b.recipe??'']?.environment
     const color=gas?['#8ad6ff','#79e5df','#60a5fa','#d5ed65','#c391ff'][env??0]:'#34d399'
     ctx.save()
-    ctx.fillStyle=color+(focus||preview?'29':'11')
-    ctx.strokeStyle=color+(focus||preview?'ff':'88')
-    ctx.lineWidth=(focus||preview) ? .08 : .04
-    if(preview || gas && (stats.loads[key(p)]??0)<.9999999) ctx.setLineDash([.24,.12])
+    ctx.fillStyle=color+(gas?(focus||preview?'44':'26'):(focus||preview?'29':'11'))
+    ctx.strokeStyle=color+(focus||preview?'ff':gas?'cc':'88')
+    ctx.lineWidth=Math.max((focus||preview) ? .08 : .04,1/sizePx)
+    if(preview) ctx.setLineDash([.24,.12])
+    else if(gas && (stats.loads[key(p)]??0)<.9999999) ctx.setLineDash([.55,.18])
     ctx.fillRect(x,y,side,side)
     ctx.strokeRect(x,y,side,side)
+    if(gas) {
+      ctx.setLineDash([])
+      ctx.lineWidth=Math.max(.08,2/sizePx)
+      ctx.beginPath()
+      for(const dx of [0,side]) for(const dy of [0,side]) {
+        ctx.moveTo(x+dx+(dx?-1:1),y+dy)
+        ctx.lineTo(x+dx,y+dy)
+        ctx.lineTo(x+dx,y+dy+(dy?-1:1))
+      }
+      ctx.stroke()
+    }
     ctx.restore()
     if(preview&&!gas&&insidePlot(plot,p,b)) proposed.push(p)
     if(gas && (preview||focus)) buildings.forEach((consumer,id)=>{
@@ -144,8 +156,10 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
   ctx.translate(-.5,-.5)
   buildings.forEach((b,id)=>{
     if(!insidePlot(plot,position(id),b)) return
-    if(id!==removing && !(stamp&&group?.block.buildings.has(id))) coverage(position(id),b,false,id===selected||id===pointed)
-    if(layers.forge||print) drawForgeZones(ctx,position(id),b,false,!!stats.loads[id])
+    if(id===removing || stamp&&group?.block.buildings.has(id)) return
+    const focus=id===selected||id===pointed
+    coverage(position(id),b,false,focus)
+    if(layers.forge||print||focus) drawForgeZones(ctx,position(id),b,false,!!stats.loads[id])
   })
   if(placing) {
     coverage(hover,{kind:tool,rotation},true)
@@ -153,20 +167,20 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
   }
   stamp?.buildings.forEach((b,id)=>coverage(position(id),b,true))
   if(proposed.length || buildings.get(removing)?.kind==='pylon') buildings.forEach((b,id)=>{
-    if(isBeltDepot(b.kind)||isDepotLink(b.kind)||machines[b.kind].role==='belt'||b.kind==='pylon'||!insidePlot(plot,position(id),b)) return
+    if(isGridIndependent(b.kind)||b.kind==='pylon'||!insidePlot(plot,position(id),b)) return
     const next=proposed.some(p=>powered(p,id,b))||poles.some(([pole])=>powered(position(pole),id,b))
     if(next!==stats.covered.has(id)) accents.set(id,next?'#4ade80':'#fb7185')
   })
   ctx.restore()
-  function path(points:Point[],color:string,outline='#101214') {
+  function path(points:Point[],color:string,outline='#101214',pipe=false) {
     ctx.beginPath()
     ctx.lineJoin='round'
     for(const p of points) ctx.lineTo(p.x,p.y)
     ctx.strokeStyle=outline
-    ctx.lineWidth=.48
+    ctx.lineWidth=pipe ? pipeWidth : .62
     ctx.stroke()
     ctx.strokeStyle=color
-    ctx.lineWidth=.32
+    ctx.lineWidth=pipe ? .26 : .48
     ctx.stroke()
     points.slice(1,-1).forEach((p,i)=>{
       const next=points[i+2]
@@ -183,7 +197,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     })
   }
   function drawLink(l:Link,stroke:string,outline?:string) {
-    path(linePath(l),stroke,outline)
+    path(linePath(l),stroke,outline,l.from.mode==='pipe')
     for(const tip of [l.from,l.to]) {
       if(tip.id) continue
       ctx.beginPath()
@@ -195,7 +209,8 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
       ctx.stroke()
     }
   }
-  links.forEach((l,i)=>{
+  const eraseTarget=tool==='erase' && hover && visibleLineAt(hover)
+  forEachLayer(links,(l,i)=>{
     if(!print&&!layers[l.from.mode]&&tool!==l.from.mode) return
     const c=stats.constraints[i]
     const color=stats.gates.has(i)?'#67ead7':l.reserve?(analysis?'#ffc044':'#929ba6'):c.mixed?'#fb7185':l.from.mode==='pipe'?'#38bdf8':'#fbbf24'
@@ -203,7 +218,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     const stroke=line===l && !lineCell?'white':state.trace && !print ? (traced.has(i)?'#ffde55':'#40464b'):
       layers.heat && !print && !l.reserve && !c.mixed ? (c.saturated?'#ff754c':stats.flow[i]?'#34d399':'#64748b'):color
     drawLink(l,stroke,invalid?'#ff4458':c.mixed?'#be123c':c.bottleneck?'#f43f5e':undefined)
-    const deleting=tool==='erase' && hover && l.cells.some(p=>p.x===hover.x&&p.y===hover.y)
+    const deleting=eraseTarget===l
     const mark=deleting?hover:line===l?lineCell:null
     if(mark) {
       ctx.fillStyle=deleting?'#ff445855':'#ffffff33'
@@ -214,7 +229,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     }
   })
   if(isLine(tool) && hover) {
-    const anchor=start??(lineAt(links,hover)?.from.mode===tool?hover:null)
+    const anchor=start??(lineAt(links,hover,tool)?hover:null)
     if(anchor) {
       ctx.strokeStyle='#4ade80'
       ctx.lineWidth=Math.max(.07,1.5/sizePx)
@@ -228,7 +243,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
       if(tail) drawLink(tail,'#929ba6')
     }
     ctx.globalAlpha=.75
-    if(result) path(linePath(result.line),'#4ade80')
+    if(result) path(linePath(result.line),'#4ade80',undefined,start.mode==='pipe')
     else path([start,{x:hover.x,y:start.y},hover],'#f87171')
   }
   ctx.restore()
@@ -332,7 +347,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     ctx.save()
     align(ctx,cam,p)
     ctx.scale(sizePx,sizePx)
-    if(id&&f.role!=='belt'&&(!stats.covered.has(id)||stats.power>0)&&!isBeltDepot(b.kind)&&!isDepotLink(b.kind)&&b.kind!=='pylon') {
+    if(id&&(!stats.covered.has(id)||stats.power>0)&&!isGridIndependent(b.kind)&&b.kind!=='pylon') {
       ctx.fillStyle='#fb7185'
       ctx.font='bold .45px sans-serif'
       ctx.fillText('ϟ',.14,.55)
@@ -478,7 +493,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     ctx.scale(sizePx,sizePx)
     stamp.buildings.forEach((b,id)=>drawForgeZones(ctx,position(id),b,true))
     ctx.translate(.5,.5)
-    for(const l of stamp.links) drawLink(l,l.from.mode==='pipe'?'#65d6ff':'#ffce57')
+    forEachLayer(stamp.links,l=>drawLink(l,l.from.mode==='pipe'?'#65d6ff':'#ffce57'))
     ctx.restore()
     stamp.buildings.forEach((b,id)=>tile(position(id),b))
     highlight(stamp,error?'#ff4458':'#ffde55')
@@ -511,11 +526,33 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
 }
 
 export type ParticleMotion = WeakMap<Port,{item:string; time:number; distance:number; spacing:number; stopped:boolean}>
+const pipeWidth=.37
+const pipeMasks=new WeakMap<Link[],Path2D>()
+// Items travel on a separate canvas. Cut out the upper level before drawing
+// fluid particles, including where a pipe follows a belt for several cells.
+function maskPipes(ctx:CanvasRenderingContext2D,links:Link[]) {
+  let mask=pipeMasks.get(links)
+  if(!mask) {
+    mask=new Path2D()
+    for(const l of links) if(l.from.mode==='pipe') {
+      mask.moveTo(l.from.x,l.from.y)
+      for(const p of l.cells) mask.lineTo(p.x,p.y)
+      mask.lineTo(l.to.x,l.to.y)
+    }
+    pipeMasks.set(links,mask)
+  }
+  ctx.save()
+  ctx.globalCompositeOperation='destination-out'
+  ctx.lineWidth=pipeWidth
+  ctx.lineCap=ctx.lineJoin='round'
+  ctx.stroke(mask)
+  ctx.restore()
+}
 
 // Each adjacent pair of points is one cell apart, including the two ports.
 // Density (particles/cell) × speed (cells/s) = rate / 60.
 export function drawParticles(ctx:CanvasRenderingContext2D,cam:Camera,timeMs:number,motion?:ParticleMotion,repaint=()=>{}) {
-  const {links,stats,layers}=snapshot()
+  const {links,stats,layers,tool}=snapshot()
   const scale=CELL*cam.zoom
   ctx.clearRect(0,0,ctx.canvas.clientWidth,ctx.canvas.clientHeight)
   ctx.save()
@@ -523,7 +560,12 @@ export function drawParticles(ctx:CanvasRenderingContext2D,cam:Camera,timeMs:num
   ctx.scale(scale,scale)
   ctx.lineWidth=.055
   ctx.strokeStyle='#101214'
-  links.forEach(({from,cells,to},i)=>{
+  let hasBeltItems=false
+  forEachLayer(links,({from,cells,to},i)=>{
+    if(hasBeltItems && from.mode==='pipe' && (layers.pipe || tool==='pipe')) {
+      maskPipes(ctx,links)
+      hasBeltItems=false
+    }
     if(!layers[from.mode]||!layers.motion) return
     const {item,backedUp,converted}=stats.constraints[i]
     const belt=from.mode==='belt'
@@ -560,6 +602,7 @@ export function drawParticles(ctx:CanvasRenderingContext2D,cam:Camera,timeMs:num
       ctx.arc(x,y,belt ? .32 : .115,0,2*Math.PI)
       ctx.fill()
       if(image) {
+        hasBeltItems=true
         const serial=Math.round((d-distance)/spacing)
         const changed=converted && d>=converted.index+1 && Math.floor((serial+1)*fraction)>Math.floor(serial*fraction)
         drawIcon(ctx,changed?bitmap(items[converted.product].iconUrl,repaint)??image:image,x,y,.6)

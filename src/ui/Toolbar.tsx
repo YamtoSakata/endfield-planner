@@ -16,16 +16,17 @@ import { isCore, items, machines } from '../data/database'
 import { format } from '../simulation'
 import { Inspector } from './Inspector'
 import { SelectionBar } from './SelectionBar'
+import { About } from './About'
 import './hud.css'
 
 export const groups = [
-  ['logistics', Waypoints, ['splitter','merger','bridge']],
-  ['resourceGathering', Pickaxe, ['pump_1','pump_2','gas_pump_1','seedcollector_1','planter_1']],
-  ['depotAccess', Warehouse, ['unloader_1','loader_1','depot_port','depot_section','pipe_inlet','pipe_outlet','pipe_inlet_dual','pipe_outlet_dual','source','sink']],
-  ['productionI', Factory, ['furnance_1','grinder_1','winder_1','component_mc_1','shaper_1','filling_powder_mc_1','tools_assebling_mc_1','thickener_1','dismantler_1']],
-  ['productionIi', CircuitBoard, ['magic_spawner_1','magic_spawner_2','magic_balancer_1','xiranite_oven_1','mix_pool_1','mix_pool_2','liquid_purifier_1','transmuter_1','transmuter_2','gas_reactor_1']],
+  ['logistics', Waypoints, ['belt','pipe','splitter','merger','bridge']],
+  ['resourceGathering', Pickaxe, ['miner_1','miner_2','miner_3','pump_1','pump_2','gas_pump_1']],
+  ['depotAccess', Warehouse, ['unloader_1','loader_1','depot_port','depot_section','pipe_inlet','pipe_outlet','pipe_inlet_dual','pipe_outlet_dual']],
+  ['productionI', Factory, ['furnance_1','grinder_1','winder_1','component_mc_1','shaper_1','filling_powder_mc_1','tools_assebling_mc_1','liquid_cleaner_1']],
+  ['productionIi', CircuitBoard, ['seedcollector_1','planter_1','thickener_1','dismantler_1','mix_pool_1','mix_pool_2','liquid_purifier_1','xiranite_oven_1','vaporizer_1','transmuter_1','transmuter_2','gas_reactor_1','magic_spawner_1','magic_spawner_2','magic_balancer_1']],
   ['power', Zap, ['pac','sub_pac','pylon','power_station_1']],
-  ['miscellaneous', Boxes, ['liquid_clean_gate_1','liquid_cleaner_1','vaporizer_1','wonder_supply_port_1']],
+  ['miscellaneous', Boxes, ['wonder_supply_port_1']],
 ] as const
 
 const tools = [
@@ -93,6 +94,12 @@ function Dock({category,setCategory}:{category:number;setCategory:(n:number)=>vo
           if(Math.abs(e.deltaY)>Math.abs(e.deltaX)) e.currentTarget.scrollLeft+=e.deltaY
         }}>
           {groups[category][2].map(id=>{
+            if(isLine(id)) {
+              const [,label,Symbol,shortcut]=tools.find(([tool])=>tool===id)!
+              return <button key={id} data-tool={id} aria-pressed={tool===id} onClick={()=>choose(id)}>
+                <small>{shortcut}</small><Symbol size={44} color={id==='pipe'?'#38bdf8':'#fbbf24'}/><span>{t(label)}</span>
+              </button>
+            }
             const f=machines[id]
             const power=id==='pac'?tech.pac:id==='sub_pac'?tech.subPac:f.powerConsumption
             const spec=f.footprint.width+'×'+f.footprint.depth
@@ -151,6 +158,7 @@ export function Toolbar() {
       <button className="report-btn" aria-keyshortcuts="F10" aria-haspopup="dialog" onClick={toggleReport}>
         <ChartNoAxesCombined size={18}/>{t('reportLabel')}<kbd>F10</kbd>
       </button>
+      <About/>
       <button className="language-btn" popoverTarget="languages" aria-label={t('language')} title={t('language')}>
         <Globe size={17}/>{language.toUpperCase()}
       </button>

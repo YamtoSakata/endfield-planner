@@ -1,7 +1,7 @@
 import { expandPoles, factoryName, newFactoryId, schemaVersion, validGraph, type Blueprint } from './blueprint'
 import { coreKind } from './core'
 import { isCore, machines } from './data/database'
-import { checkPlacement, occupiedCells } from './engine/collision'
+import { checkPlacement, validOccupancy } from './engine/collision'
 import { t } from './i18n'
 import { linePath, portKey } from './network'
 import { insidePlot, isWuling, locations, type LocationId } from './plot'
@@ -53,11 +53,7 @@ function validLayout(f:Blueprint) {
   const cores=[...buildings].filter(([,b])=>isCore(b.kind))
   if(cores.length!==1 || cores[0][1].kind!==coreKind(plot) || !insidePlot(plot,position(cores[0][0]),cores[0][1])) return false
   if(isWuling(plot) && [...buildings.values()].filter(b=>b.kind==='depot_port').length>1) return false
-  const seen=new Set<string>()
-  for(const p of occupiedCells(f)) {
-    if(seen.has(key(p)) || Math.abs(p.x)>1e6 || Math.abs(p.y)>1e6) return false
-    seen.add(key(p))
-  }
+  if(!validOccupancy(f)) return false
   const sockets=new Set<string>(), modes=new Map<string,string>()
   for(const l of links) {
     const path=linePath(l)

@@ -288,6 +288,12 @@ export function transformGroup(op:'rotate'|'flip') {
   else update({group:{...group,block},notice:''})
 }
 
+export function visibleLineAt(cell:Point) {
+  const {layers,links,tool}=state
+  if(isLine(tool)) return lineAt(links,cell,tool)
+  if(!layers.pipe && !layers.belt) return
+  return lineAt(links,cell,!layers.pipe?'belt':!layers.belt?'pipe':undefined)
+}
 export function click(cell: Point) {
   const { buildings, tool, rotation } = state
   if(tool==='box') {
@@ -296,7 +302,7 @@ export function click(cell: Point) {
   }
   if(tool==='erase') return erase(cell)
   if(isLine(tool)) return
-  const line=lineAt(state.links,cell)??null
+  const line=visibleLineAt(cell)??null
   const selected = at(buildings,cell)
   if (selected || tool==='select') {
     const b=buildings.get(selected)
@@ -372,7 +378,7 @@ function deleteLine(line:Link,cell:Point|null) {
 }
 export function erase(p:Point) {
   if(state.tool==='box') return choose('box')
-  const line=lineAt(state.links,p)
+  const line=visibleLineAt(p)
   if(line) deleteLine(line,state.line===line && !state.lineCell?null:p)
   else {
     const id=at(state.buildings,p)
@@ -402,8 +408,8 @@ export function preview(p:Point) {
   if(!to) return
   const cells=route(buildings,links,start,to,state.plot)
   if(!cells) return
-  const prefix=start.id?undefined:lineAt(links,start)
-  const suffix=to.id?undefined:lineAt(links,to)
+  const prefix=start.id?undefined:lineAt(links,start,start.mode)
+  const suffix=to.id?undefined:lineAt(links,to,to.mode)
   // The route omits the prefix tip and includes the first cell of the suffix.
   const settings=!prefix && suffix && !Object.keys(draft).length
     ? {tier:suffix.tier,limit:suffix.limit} : draft
@@ -426,9 +432,9 @@ export function connect(p:Point) {
   const cell={x:Math.floor(p.x),y:Math.floor(p.y)}
   if(!insidePlot(state.plot,cell)) return update({hint:t('outsideTheAicArea')})
   if(!start) {
-    const tip=lineAt(links,cell)
+    const tip=lineAt(links,cell,tool)
     if(tip && outsideCell(state.plot,tip)) return update({hint:t('lineExtendsBeyondTheAicArea')})
-    if(tip && tip.from.mode===tool)
+    if(tip)
       return update({start:{...cell,id:'',side:0,mode:tool,out:true},draft:{tier:tip.tier,limit:tip.limit},hint:''})
     const port=portAt(p,true)
     if(port && !links.some(l=>portKey(l.from)===portKey(port))) return update({start:port,hint:''})

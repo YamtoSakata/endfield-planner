@@ -1,6 +1,6 @@
 import { projections } from './projections'
 import { solve, type Constraint } from 'yalps'
-import { isBeltDepot, isCore, items, machines, recipeById, type Flow, type Recipe } from '../data/database'
+import { isGridIndependent, isCore, items, machines, recipeById, type Flow, type Recipe } from '../data/database'
 import { laneKey, outletResource, type Link, type Port } from '../network'
 import { capacity, presets, type LimitKey, type Technology } from '../technology'
 import { gasCoverage } from './coverage'
@@ -638,10 +638,7 @@ export function solveFactory(buildings: Map<string,Building>, links: Link[], tec
   if (power > EPS) {
     // A splitter can redirect a stopped machine's share to a warehouse.
     // Rebalance the connected depots and belt junctions without powered loads.
-    const passive=new Set([...active].filter(id=>{
-      const {kind}=buildings.get(id)!
-      return isBeltDepot(kind) || machines[kind].role==='belt'
-    }))
+    const passive=new Set([...active].filter(id=>isGridIndependent(buildings.get(id)!.kind)))
     const backup=graph(buildings,links,tech,passive)
     for(const n of backup.nodes) n.rawCaps=rawCaps
     assignMaterials(backup.nodes,backup.edges)

@@ -4,7 +4,7 @@ import type { PlotSize } from './plot'
 import { key, position, size, type Building, type Point } from './types'
 import { ports, portKey, type Port } from './ports'
 
-export { occupiedCells, type Layout } from './engine/collision'
+export { type Layout } from './engine/collision'
 export type Block = Layout & {origin:Point; w:number; h:number; count:number}
 export type Selection = {
   block:Block

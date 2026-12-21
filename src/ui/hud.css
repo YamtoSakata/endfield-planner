@@ -301,12 +301,31 @@ body { min-height: 100dvh; background: radial-gradient(ellipse at 50% 40%, #2226
 }
 
 .hud .language-btn { order: 5; padding-inline: 9px; gap: 5px; font-size: 12px; }
+.hud .about-btn { order: 6; flex: none; padding-inline: 10px; color: var(--signal); }
+#about {
+  margin: auto; width: min(490px, 94vw); max-height: 92dvh; overflow: auto;
+  padding: clamp(18px, 4vw, 28px); background: #191c20; color: #f7f8f9;
+  border: 1px solid #525358; border-top: 3px solid var(--signal); box-shadow: 0 16px 70px #000b;
+  user-select: text;
+}
+#about::backdrop { background: #06090db8; }
+#about h2 { font-size: clamp(19px, 4vw, 23px); font-weight: 750; line-height: 1.2; margin: 0 25px 8px 0; }
+#about li { display: flex; gap: 14px; padding: 16px 0; font-size: 15px; }
+#about li + li { border-top: 1px solid #ffffff1a; }
+#about li svg { margin-top: 1px; color: var(--signal); }
+#about p { color: #c6ccd4; margin-top: 4px; font-size: 14px; line-height: 1.55; }
+#about kbd { color: #ffe295; }
+#about .about-close { position: absolute; top: 10px; right: 10px; height: 32px; min-width: 32px; }
+#about .about-start { margin-top: 6px; width: 100%; height: 44px; background: var(--signal); color: #151617; font: 700 14px "Segoe UI",sans-serif; }
+#about .about-start:hover { background: #ffda70; }
 #languages { inset: var(--hud-bottom) var(--edge) auto auto; width: 144px; padding: 5px; }
 #languages button { width: 100%; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; }
 #languages button:hover, #languages button:focus-visible { background: #393d42; }
 #languages button[aria-pressed=true] { color: var(--signal); }
 @media (max-width: 880px) {
   .hud { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto auto auto auto; }
+  .hud .about-btn { grid-row: 2; grid-column: -2 / -1; padding-inline: 4px; }
+  .hud .stage { grid-column: 4 / -2; }
 }
 @media (max-width: 530px) {
   .hud .language-btn { flex-direction: column; font-size: 10px; gap: 1px; padding-inline: 5px; }

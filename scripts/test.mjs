@@ -43,7 +43,14 @@ try {
   assert.equal(facilities.length,45)
   const {groups}=await server.ssrLoadModule('/src/ui/Toolbar.tsx')
   assert.equal(groups.length,7)
-  assert.deepEqual(groups.flatMap(g=>g[2]).sort(),facilities.map(f=>f.id).sort())
+  assert.deepEqual(groups.flatMap(g=>g[2]).sort(),[...facilities.map(f=>f.id),'pipe','belt'].sort())
+  assert.deepEqual(groups[0][2],['belt','pipe','splitter','merger','bridge'])
+  assert.deepEqual(groups[1][2],['miner_1','miner_2','miner_3','pump_1','pump_2','gas_pump_1'])
+  assert.deepEqual(groups[2][2].filter(id=>id.startsWith('pipe_')),['pipe_inlet','pipe_outlet','pipe_inlet_dual','pipe_outlet_dual'])
+  for(const kind of ['planter_1','seedcollector_1','vaporizer_1','magic_spawner_1','magic_spawner_2','gas_reactor_1'])
+    assert.ok(groups[4][2].includes(kind))
+  assert.deepEqual(groups[6][2],['wonder_supply_port_1'])
+  for(const kind of ['source','sink','liquid_clean_gate_1']) assert.ok(!facilities.some(f=>f.id===kind))
   const liquids=availableItems('pump_1')
   assert.ok(liquids.some(i=>i.id==='item_liquid_sewage'))
   assert.deepEqual(liquids,resources.filter(i=>i.phase==='liquid'))
@@ -53,7 +60,8 @@ try {
     [200,30,30,30,30],[200,60,60,30,30],[200,120,120,60,60],[200,120,120,60,60]
   ])
   for(const preset of Object.values(presets)) assert.ok(Object.values(preset).every(Number.isFinite))
-  assert.equal(recipes.length,475)
+  assert.equal(recipes.length,473)
+  assert.ok(!recipes.some(r=>r.facilityId==='liquid_clean_gate_1'))
   for(const r of recipes) {
     for(const f of [...r.inputs,...r.outputs])
       assert.ok(Math.abs(f.perMinute*r.craftingTime-60*f.amount)<1e-8)
@@ -64,6 +72,10 @@ try {
   const {analyze}=await server.ssrLoadModule('/src/engine/analysis.ts')
   const {resourceReport}=await server.ssrLoadModule('/src/engine/report.ts')
   const unit=kind=>({kind,rotation:0})
+  const rigs=new Map([['0,0',unit('miner_1')],['10,0',unit('miner_2')],['13,0',unit('miner_3')]])
+  assert.deepEqual([...simulate(rigs).covered],['0,0'])
+  rigs.set('10,3',unit('pylon'))
+  assert.equal(simulate(rigs).demand,15)
   for(const suffix of ['','_dual']) {
     const source={...unit('pipe_inlet'+suffix),resource:suffix?'item_gas_inert':'item_liquid_water'}
     const sink=unit('pipe_outlet'+suffix)

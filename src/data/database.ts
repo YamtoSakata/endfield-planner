@@ -74,14 +74,17 @@ export const resources: Resource[] = catalog.items.map(i => ({
 }))
 export const items: Record<string,Resource> = Object.fromEntries(resources.map(i=>[i.id,i]))
 
-export const recipes: Recipe[] = catalog.recipes.map(r => {
+const allRecipes: Recipe[] = catalog.recipes.map(r => {
   const cyclesPerMinute = 60 / r.craftingTime
   const flow = (m:Material) => ({...m, perMinute:m.amount * cyclesPerMinute})
   function name(){return translations[language].recipes[r.id] || (r.facilityId==='liquid_cleaner_1'
     ? (t('disposal')+' ')+items[r.inputs[0].itemId].name : r.name || r.id)}
   return {...r, get name(){return name()}, cyclesPerMinute, inputs:r.inputs.map(flow), outputs:r.outputs.map(flow)}
 })
-export const recipeById: Record<string,Recipe> = Object.fromEntries(recipes.map(r=>[r.id,r]))
+// Keep old blueprints readable without offering the retired inlet in new plans.
+const retiredInlet='liquid_clean_gate_1'
+export const recipes=allRecipes.filter(r=>r.facilityId!==retiredInlet)
+export const recipeById: Record<string,Recipe> = Object.fromEntries(allRecipes.map(r=>[r.id,r]))
 
 export function gasName(env:number) {
   const gas=recipes.find(r=>r.environment===env)?.inputs[0]
@@ -89,11 +92,12 @@ export function gasName(env:number) {
 }
 
 const capacities:Record<string,number> = {pump_1:60, pump_2:60, gas_pump_1:20}
-export const facilities: Facility[] = catalog.facilities.map(f=>({
-  ...f, iconUrl:imageUrl(f), get name(){return translations[language].facilities[f.id] || f.name || f.id}, recipes:recipes.filter(r=>r.facilityId===f.id),
+const imported: Facility[] = catalog.facilities.map(f=>({
+  ...f, iconUrl:imageUrl(f), get name(){return translations[language].facilities[f.id] || f.name || f.id}, recipes:allRecipes.filter(r=>r.facilityId===f.id),
   role:capacities[f.id] || f.id==='unloader_1' ? 'source' : f.id==='loader_1' ? 'sink' : 'machine',
   capacity:capacities[f.id],
 }))
+export const facilities=imported.filter(f=>f.id!==retiredInlet)
 const empty = {belt:[],pipe:[]}
 const both = {belt:[{ports:1}],pipe:[{ports:1}]}
 function special(id:string,name:Message,role:Facility['role'],buffersIn:Ports,buffersOut:Ports): Facility {
@@ -102,9 +106,15 @@ function special(id:string,name:Message,role:Facility['role'],buffersIn:Ports,bu
   return {id,get name(){return t(name)},iconUrl,role,buffersIn,buffersOut,footprint:{width:role==='belt'?1:3,depth:role==='belt'?1:2},
     tier:0,category:0,powerConsumption:0,domains:[],recipes:[]}
 }
-facilities.push(special('source','rawMaterialInput','source',empty,both),
-  special('sink','depotOutput','sink',both,empty),
-  special('pylon','electricPylon','machine',empty,empty))
+facilities.push(special('pylon','electricPylon','machine',empty,empty))
+// Mining sites have no belt sockets. The planner tracks footprint and power.
+for(const [id,name,tier,powerConsumption] of [
+  ['miner_1','portableRig',1,0],['miner_2','electricRig',2,5],['miner_3','electricRigMkII',3,10]
+] as const) {
+  facilities.push(Object.assign(special(id,name,'machine',empty,empty),{
+    iconUrl:import.meta.env.BASE_URL+'images/facilities/'+id+'.svg',
+    tier,powerConsumption,footprint:{width:3,depth:3}}))
+}
 const belts=(ports:number)=>({belt:[{ports}],pipe:[]})
 export const coreSize=9
 export const isCore=(kind?:string)=>kind==='pac'||kind==='sub_pac'
@@ -132,8 +142,13 @@ for(const [id,name,role,ports,image] of [
 for(const [id,name,n,m] of [
   ['splitter','splitter',1,3],['merger','merger',3,1],['bridge','bridge',2,2]
 ] as const) facilities.push(special(id,name,'belt',belts(n),belts(m)))
-export const machines: Record<string,Facility> = Object.fromEntries(facilities.map(f=>[f.id,f]))
+// The solver also uses source/sink internally for individual PAC sockets.
+const internal=[imported.find(f=>f.id===retiredInlet)!,
+  special('source','rawMaterialInput','source',empty,both),special('sink','depotOutput','sink',both,empty)]
+export const machines: Record<string,Facility> = Object.fromEntries([...facilities,...internal].map(f=>[f.id,f]))
 machines.pylon.footprint={width:4,depth:4}
+export const isGridIndependent=(kind:string)=>isBeltDepot(kind)||kind==='depot_port'||kind==='depot_section'||
+  kind==='miner_1'||machines[kind].role==='belt'
 
 export function availableItems(kind:string) {
   if(machines[kind].pipeDepot) return resources.filter(i=>i.phase!=='solid')

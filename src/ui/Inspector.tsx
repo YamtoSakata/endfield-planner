@@ -7,7 +7,7 @@ import { DropletOff, Lock, WandSparkles, X } from 'lucide-react'
 import { fluidDetail, fluidWarning } from '../engine/analysis'
 import { compatibleRecipes } from '../engine/solver'
 import { isDepotLink } from '../depot'
-import { availableItems, isBeltDepot, isCore, items, machines, recipeById, type Ports, type Flow } from '../data/database'
+import { availableItems, isGridIndependent, isCore, items, machines, recipeById, type Ports, type Flow } from '../data/database'
 import { selectCorePort, selectLine, choose, configure, useEditor } from '../store'
 import { format } from '../simulation'
 import { depotLimit, describeLimits } from '../technology'
@@ -76,6 +76,7 @@ export function Inspector() {
         ? junctionMode(selected,links)==='pipe'?t('pipesLabel'):t('beltsLabel')
         : t('theFirstLineSetsAllPorts'))
         : core ? <>{t('powersAllPylonsInTheArea')}<br/>{t('leftClickMoveRRotate')}{b.rotation}°)<br/>{t('beltsWithoutAValidRouteWill')}</>
+        : b.kind.startsWith('miner_') ? t('miningScope')
         : isDepotLink(b.kind) ? <>{t('joinSectionsEdgeToEdgeStarting')}</>
         : <>{t('inputs')} {ports(f.buffersIn)}<br/>{t('outputs')} {ports(f.buffersOut)}</>}
     </div>
@@ -183,7 +184,7 @@ export function Inspector() {
           <small>{recipe.inputs.map(m=>items[m.itemId].name).join(' + ')} → {recipe.outputs.map(m=>items[m.itemId].name).join(' + ') || t('consumed')}</small>
         </button>)}
     </>}
-    {!core && <p className="text-xs text-zinc-400 mt-4">{t('rotationDisconnectsAttachedLines')} {isBeltDepot(b.kind)
+    {!core && <p className="text-xs text-zinc-400 mt-4">{t('rotationDisconnectsAttachedLines')} {isGridIndependent(b.kind)
       ? t('noPowerOrPylonRequired') : <>{t('aPylonCovers')} 12×12 {t('cellsToTheBuildingCenter')}</>}</p>}
   </aside>
 }

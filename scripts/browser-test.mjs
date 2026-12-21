@@ -27,7 +27,19 @@ const changeLanguage=async code=>{
   if(document.documentElement.lang!==code || localStorage.getItem('aic.language')!==code) throw Error('language '+code)
 }
 if(document.documentElement.lang!=='ru') throw Error('default language')
+const about=document.querySelector('#about[open]')
+if(about?.querySelectorAll('li').length!==3 || about.querySelector('.about-start').textContent!=='Понятно, начать') throw Error('first visit help')
+document.dispatchEvent(new KeyboardEvent('keydown',{key:'F10',bubbles:true}))
+await wait()
+if(document.querySelectorAll('dialog[open]').length!==1) throw Error('modal shortcuts in help')
+about.querySelector('.about-start').click()
+await wait()
 await changeLanguage('en')
+document.querySelector('.about-btn').click()
+await wait()
+if(!document.querySelector('#about[open] h2')?.textContent.includes('Why use')) throw Error('reopen English help')
+document.querySelector('.about-close').click()
+await wait()
 if(!document.querySelector('[data-kind=furnance_1]').textContent.includes('Refining Unit') ||
    !document.querySelector('select[name=plot]').textContent.includes('Old Dam') ||
    !document.querySelector('.tabs').textContent.includes('Production I')) throw Error('English catalog')
@@ -36,6 +48,7 @@ reload.src='./restore'
 document.body.append(reload)
 await new Promise(resolve=>reload.onload=resolve)
 if(reload.contentDocument.documentElement.lang!=='en') throw Error('restore language')
+if(reload.contentDocument.querySelector('#about')) throw Error('repeated onboarding')
 reload.remove()
 await changeLanguage('ru')
 const canvas=document.querySelector('canvas')
@@ -84,6 +97,7 @@ const categoryOf=new Map()
     }
   }
   if(categoryOf.size!==45) throw Error('incomplete dock')
+  if(['liquid_clean_gate_1','source','sink'].some(id=>categoryOf.has(id))) throw Error('retired card')
 }
 const tool=async id=>{
   if(categoryOf.has(id)) {document.querySelector('[data-category="'+categoryOf.get(id)+'"]').click();await wait()}
@@ -106,15 +120,18 @@ if(!panel.isConnected) throw Error('belt shortcut in search')
 const images=[...document.querySelectorAll('img')]
 if(panel.textContent.includes('30') && panel.textContent.includes('Производство феррия')
    && images.length>31 && images.every(i=>i.complete && i.naturalWidth)) {
-  await tool('source')
+  await tool('depot_port')
+  await click(340,60)
+  await tool('unloader_1')
   await click(500,60)
   await tool('belt')
-  for(const [name,y] of [['pointerdown',110],['pointermove',200],['pointerup',290]]) {
+  for(const [name,y] of [['pointerdown',60],['pointermove',200],['pointerup',290]]) {
     canvas.dispatchEvent(new PointerEvent(name,{clientX:540,clientY:y,pointerId:1}))
   }
   await wait()
   await tool('select')
   const connectedLayout=JSON.stringify(blueprint())
+  if(blueprint().links.length!==1) throw Error('unloader belt '+connectedLayout)
   await drag(540,180,120,0)
   if(JSON.stringify(blueprint())!==connectedLayout) throw Error('direct belt drag')
   await drag(540,340,0,-240)
@@ -204,7 +221,9 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
   await click()
   if(!document.querySelector('aside').textContent.includes('Нет отвода') || blank!==overlay.toDataURL()) throw Error('missing output')
   if(!(brightness>0 && brightness<1)) throw Error('idle product badge')
-  await tool('sink')
+  await tool('depot_port')
+  await click(340,500)
+  await tool('loader_1')
   await click(500,500)
   await tool('belt')
   await click(540,390)
@@ -231,6 +250,18 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
   if(active===overlay.toDataURL()) throw Error('particles')
   if(!sprites.has('item_iron_ore.png') || !sprites.has('item_iron_nugget.png') || brightness!==1)
     throw Error('belt PNGs or active product badge')
+  // The pipe covers an active belt without changing its flow or stopping it.
+  await tool('pipe_inlet')
+  await click(380,220)
+  await tool('pipe')
+  await drag(460,260,160,0)
+  if(blueprint().links[2]?.cells.length!==4 || !document.querySelector('header').textContent.includes('30 / 60'))
+    throw Error('pipe over belt')
+  await tool('select')
+  const [redChannel,,blueChannel]=context.getImageData(540,260,1,1).data
+  if(blueChannel<=redChannel) throw Error('pipe below belt')
+  await click(380,220,2)
+  if(JSON.stringify(blueprint())!==JSON.stringify(workingFactory)) throw Error('crossing cleanup')
   const wheel=async deltaY=>{
     canvas.dispatchEvent(new WheelEvent('wheel',{clientX:540,clientY:340,deltaY}))
     await wait()
@@ -246,7 +277,7 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
   key('Delete')
   await wait()
   const jam=overlay.toDataURL()
-  await tool('sink')
+  await tool('loader_1')
   if(jam===blank || jam!==overlay.toDataURL() || !(brightness<1)) throw Error('belt jam')
   await click(500,500)
   await tool('belt')
@@ -367,6 +398,32 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
     const [x,y]=middle()
     if(blueprint().plot!==n || !blueprint().buildings.some(([,b])=>b.kind==='sub_pac') ||
       Math.abs(frame[0]+frame[2]/2-x)>1 || Math.abs(frame[1]+frame[3]/2-y)>1) throw Error('center '+location)
+    if(location==='boundary') {
+      const before=JSON.stringify(blueprint())
+      for(const button of [0,1,2]) {
+        const [left,top]=frame
+        await drag(x-150,y-100,32,12,button)
+        if(frame[0]!==left+32 || frame[1]!==top+12) throw Error('pan button '+button)
+      }
+      const [left,top]=frame
+      const send=(target,type,code)=>target.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,cancelable:true}))
+      send(document,'keydown','KeyW')
+      send(document,'keydown','ArrowRight')
+      await wait()
+      send(document,'keyup','KeyW')
+      send(document,'keyup','ArrowRight')
+      await wait()
+      if(frame[0]>=left || frame[1]<=top || Math.abs(frame[0]-left+frame[1]-top)>.01) throw Error('diagonal keyboard pan')
+      const idle=frame.join()
+      const input=document.createElement('input')
+      document.body.append(input)
+      input.focus()
+      send(input,'keydown','KeyD')
+      await wait()
+      send(input,'keyup','KeyD')
+      input.remove()
+      if(frame.join()!==idle || JSON.stringify(blueprint())!==before) throw Error('pan while typing or changed factory')
+    }
     await drag(x,y,70,30,1)
   }
   await changePlot('center')
@@ -524,31 +581,29 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
   await menu()
   await press('.new-factory')
   await prepareSandbox()
-  await tool('source')
+  await tool('pipe_inlet')
   await click()
   await click()
   await press('[title=item_liquid_sewage]')
-  await tool('liquid_clean_gate_1')
+  await tool('liquid_cleaner_1')
   await click(740,300)
   await tool('pipe')
   await click(580,340)
   await click(740,340)
-  const gate=()=>blueprint().buildings.find(([,b])=>b.kind==='liquid_clean_gate_1')[1]
-  if(!gate().autoRecipe || gate().recipe!=='liquid_clean_gate_1_disposal') throw Error('pipe auto recipe')
+  const cleaner=()=>blueprint().buildings.find(([,b])=>b.kind==='liquid_cleaner_1')[1]
+  const disposal='fluid_consume_liquid_cleaner_1_item_liquid_sewage'
+  if(!cleaner().autoRecipe || cleaner().recipe!==disposal) throw Error('pipe auto recipe')
   await tool('select')
   await click(740,300)
-  const variants=document.querySelector('.recipe-mode select')
-  variants.value='liquid_clean_gate_1_byproduct'
-  variants.dispatchEvent(new Event('change',{bubbles:true}))
-  await wait()
+  await press('.recipe-mode button')
   await click()
   await press('[title=item_liquid_water]')
-  if(gate().autoRecipe || gate().recipe!=='liquid_clean_gate_1_byproduct') throw Error('recipe lock')
+  if(cleaner().autoRecipe || cleaner().recipe!==disposal) throw Error('recipe lock')
   const fluidWarning='Нет подключения воды/газа'
   const alertColors=new Set()
   const caption=animation.fillText.bind(animation)
   animation.fillText=(text,...args)=>{
-    if(text===fluidWarning) alertColors.add(animation.strokeStyle)
+    if(text===fluidWarning || text==='воды/газа') alertColors.add(animation.strokeStyle)
     caption(text,...args)
   }
   await click(740,300)
@@ -561,11 +616,11 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
   key('Tab')
   await wait()
   await press('.recipe-mode button')
-  if(gate().recipe) throw Error('reset auto recipe')
+  if(cleaner().recipe) throw Error('reset auto recipe')
   if(overlay.toDataURL()!==blank) throw Error('stale fluid warning')
   await click()
   await press('[title=item_liquid_sewage]')
-  if(!gate().autoRecipe || gate().recipe!=='liquid_clean_gate_1_disposal') throw Error('changed supply')
+  if(!cleaner().autoRecipe || cleaner().recipe!==disposal) throw Error('changed supply')
   key('F10')
   await wait()
   await pick(document.querySelector('dialog select'),'fluid')
@@ -676,8 +731,10 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
   await click(420,300)
   await click(500,300)
   if(lengths()!=='6,6,1,1') throw Error('pipe repair '+lengths())
-  const zones=new Set()
+  const zones=new Set(), gasZones=new Set()
   context.strokeRect=(...args)=>{
+    if(args[2]===13 && args[3]===13 && args[0]===15 && args[1]===-1)
+      gasZones.add(Number((context.getLineDash()[0]??0).toFixed(2)))
     if(['#ffe180','#b8a2ff'].includes(context.strokeStyle))
       zones.add(context.strokeStyle+(context.getLineDash().length?'-preview':'-placed'))
     outline(...args)
@@ -686,6 +743,13 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
     canvas.dispatchEvent(new PointerEvent('pointermove',{clientX:820,clientY:180,pointerId:1}))
     await wait()
   }
+  await tool('vaporizer_1')
+  await hover()
+  if(!gasZones.has(.24)) throw Error('gas preview '+[...gasZones]+' '+JSON.stringify(blueprint().buildings))
+  await click(820,180)
+  await tool('select')
+  if(!gasZones.has(.55)) throw Error('gas placed')
+  await click(820,180,2)
   await tool('magic_spawner_1')
   await hover()
   if(zones.size!==1 || !zones.has('#ffe180-preview')) throw Error('forge preview')
@@ -875,6 +939,13 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
   await ready
   await wait()
   const mobile=narrow.contentDocument
+  mobile.querySelector('.about-btn').click()
+  await wait()
+  const help=mobile.querySelector('#about[open]')
+  if(!help || help.scrollWidth>help.clientWidth || help.getBoundingClientRect().right>360 ||
+    mobile.querySelector('.about-btn').getBoundingClientRect().right>360) throw Error('mobile help')
+  help.querySelector('.about-start').click()
+  await wait()
   if(!mobile.querySelector('header').textContent.includes('7 объектов') || mobile.querySelector('.notices')?.textContent.includes('Автосохранение'))
     throw Error('restore mirrored group')
   mobile.querySelector('[data-tool=box]').click()
@@ -982,7 +1053,7 @@ const server=createServer((req,res)=>{
   req.url=req.url.slice('/endfield-sim'.length)
   if(req.url==='/restore') return res.writeHead(200,{'Content-Type':'text/html'}).end(readFileSync('dist/index.html'))
   if(req.url==='/') return res.end(readFileSync('dist/index.html','utf8').replace('</body>',test+'</body>'))
-  if(/^\/images\/facilities\/depot_(port|section)\.svg$/.test(req.url)) return res.writeHead(200,{'Content-Type':'image/svg+xml'}).end(readFileSync('dist'+req.url))
+  if(/^\/images\/facilities\/(depot_(port|section)|miner_[123])\.svg$/.test(req.url)) return res.writeHead(200,{'Content-Type':'image/svg+xml'}).end(readFileSync('dist'+req.url))
   if(/^\/images\/(?:(items|facilities)\/|pipe_)[\w-]+\.png$/.test(req.url)) return res.writeHead(200,{'Content-Type':'image/png'}).end(readFileSync('dist'+req.url))
   if(!/^\/assets\/[\w.-]+\.(js|css)$/.test(req.url)) return res.writeHead(404).end()
   res.setHeader('content-type',req.url.endsWith('.js')?'text/javascript':'text/css')

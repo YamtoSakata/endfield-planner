@@ -48,8 +48,21 @@ export const outletResource=(b:Building,p:Port)=>b.portResources?.[outletKey(p)]
 export function junctionMode(id:string,links:Link[],tool='belt'):Mode {
   return links.find(l=>l.from.id===id||l.to.id===id)?.from.mode ?? (tool==='pipe'?'pipe':'belt')
 }
-export function lineAt(links:Link[],p:Point) {
-  return links.find(l=>l.cells.some(c=>key(c)===key(p)))
+export function lineAt(links:Link[],p:Point,mode?:Mode) {
+  let belt:Link|undefined
+  for(const l of links) {
+    if(mode && l.from.mode!==mode) continue
+    if(!l.cells.some(c=>c.x===p.x && c.y===p.y)) continue
+    if(mode || l.from.mode==='pipe') return l
+    belt=l
+  }
+  return belt
+}
+// Preserve simulation indices while painting pipes above belts.
+export function forEachLayer(links:Link[],draw:(l:Link,index:number)=>void) {
+  for(const mode of ['belt','pipe']) links.forEach((l,i)=>{
+    if(l.from.mode===mode) draw(l,i)
+  })
 }
 // Convert exactly one path cell into a splitter. The old downstream run
 // keeps its geometry and limits, but releases its former consumer socket.
@@ -105,9 +118,9 @@ export function placement(...args:Parameters<typeof planPlacement>) {
 }
 export function route(buildings:Map<string,Building>,links:Link[],from:Port,to:Port,plot:PlotSize=0):Point[]|null {
   if(!insidePlot(plot,from) || !insidePlot(plot,to)) return null
-  const prefix=from.id?undefined:lineAt(links,from)
+  const prefix=from.id?undefined:lineAt(links,from,from.mode)
   if(prefix && (outsideCell(plot,prefix) || prefix.from.mode!==from.mode)) return null
-  const suffix=to.id?undefined:lineAt(links,to)
+  const suffix=to.id?undefined:lineAt(links,to,to.mode)
   if(suffix && (suffix===prefix || suffix.from.id || key(suffix.from)!==key(to) ||
     suffix.from.mode!==to.mode || outsideCell(plot,suffix))) return null
   const source=prefix?.from??from
@@ -125,7 +138,7 @@ export function route(buildings:Map<string,Building>,links:Link[],from:Port,to:P
   const start=from.id?outside(from):{x:from.x,y:from.y}, end=to.id?outside(to):{x:to.x,y:to.y}
   if(!insidePlot(plot,start) || !insidePlot(plot,end)) return null
   if(from.id && to.id && key(start)===key(to)&&key(end)===key(from)) return []
-  const blocked=occupancy({buildings,links})
+  const blocked=occupancy({buildings,links},from.mode)
   let left=Math.min(start.x,end.x),right=Math.max(start.x,end.x)
   let top=Math.min(start.y,end.y),bottom=Math.max(start.y,end.y)
   for(const id of blocked.keys()) {

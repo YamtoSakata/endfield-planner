@@ -1,7 +1,7 @@
 import { screen, screenBox } from './camera'
 import { items, machines } from '../data/database'
 import { edgeId, type Finding, type Mark } from '../engine/analysis'
-import { directions, lineAt, linePath, type Link, type Port } from '../network'
+import { directions, forEachLayer, lineAt, linePath, type Link, type Port } from '../network'
 import { format } from '../simulation'
 import { snapshot } from '../store'
 import { at, CELL, position, size, type Camera, type Point } from '../types'
@@ -72,7 +72,7 @@ export function drawAnalysis(ctx:CanvasRenderingContext2D,cam:Camera,hover:Point
   }
   ctx.save()
   ctx.lineJoin='round'
-  links.forEach((l,i)=>{
+  forEachLayer(links,(l,i)=>{
     const target=edgeId(i), mark=analysis.marks.get(target)!
     const path=linePath(l).map(p=>px({x:p.x+.5,y:p.y+.5}))
     const active=target===selected

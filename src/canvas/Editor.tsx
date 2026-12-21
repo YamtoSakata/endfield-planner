@@ -5,7 +5,7 @@ import { RotateCw } from 'lucide-react'
 import { rotateView, screen, world } from './camera'
 import { useEffect, useRef, useState } from 'react'
 import { boxSelect, type Selection } from '../selection'
-import { connect, moveBuilding, moveCore, erase, choose, click, remove, selectLine, rotate, setZoom, snapshot, toggleAnalysis, toggleReport, useEditor } from '../store'
+import { connect, moveBuilding, moveCore, erase, choose, click, remove, selectLine, rotate, setZoom, snapshot, toggleAnalysis, toggleReport, useEditor, visibleLineAt } from '../store'
 import { copyGroup, deleteGroup, moveGroup, pasteGroup, placeGroup, selectBox, transformGroup } from '../store'
 import { targetCenter } from './analysis'
 import type { Finding } from '../engine/analysis'
@@ -30,7 +30,7 @@ export function Editor() {
     const cam = { x: 0, y: 0, zoom: snapshot().zoom, angle:0 }
     let hover: Point | null = null
     let deleteHeld=false
-    let drag: { start: PointerEvent; origin: Point; moved: boolean; finishing:boolean; deleting:boolean; core?:Point; outlet?:Point; box?:Point; grab?:Point; single?:Selection } | null = null
+    let drag: { start: PointerEvent; origin: Point; moved: boolean; finishing:boolean; deleting:boolean; pan:boolean; core?:Point; outlet?:Point; box?:Point; grab?:Point; single?:Selection } | null = null
     function inGroup(p:Point) {
       const group=snapshot().group
       return group?.mode==='selected' && (at(group.block.buildings,p) || lineAt(group.block.links,p))
@@ -169,9 +169,9 @@ export function Editor() {
     }
     canvas.oncontextmenu = e => e.preventDefault()
     canvas.ondblclick = e => {
-      const {analysis,report,tool,links}=snapshot()
+      const {analysis,report,tool}=snapshot()
       if(e.button!==0 || analysis || report || tool==='erase' || tool==='box' || deleteHeld) return
-      const line=lineAt(links,cell(e))
+      const line=visibleLineAt(cell(e))
       if(line) selectLine(line)
     }
     canvas.onpointerdown = e => {
@@ -182,8 +182,8 @@ export function Editor() {
       canvas.setPointerCapture(e.pointerId)
       const finishing=!!snapshot().start
       if(!deleteHeld&&!snapshot().analysis&&e.button===0&&isLine(snapshot().tool)&&!finishing) connect(point(e))
-      drag = { start:e, origin:{...cam}, moved:false,finishing,deleting:deleteHeld }
       const {buildings,tool,analysis,group}=snapshot()
+      drag = { start:e, origin:{...cam}, moved:false,finishing,deleting:deleteHeld,pan:e.button!==0 || !!analysis }
       if(e.button===0 && tool==='box' && !analysis) {
         drag.deleting=false
         if(inGroup(cell(e))) drag.grab=cell(e)
@@ -196,6 +196,7 @@ export function Editor() {
           if(ports(id,b).some(v=>v.out && key(v)===key(p))) drag.outlet=p
           else drag.core=destination(p,position(id))
         } else if(b) drag.grab=p
+        else if(tool==='select' && !visibleLineAt(p)) drag.pan=true
       }
     }
     canvas.onpointermove = e => {
@@ -210,7 +211,7 @@ export function Editor() {
           choose('belt')
           connect(drag.outlet)
         }
-        if (drag.moved && (start.button !== 0 || snapshot().analysis)) {
+        if (drag.moved && drag.pan) {
           canvas.style.cursor = 'grabbing'
           cam.x = origin.x + dx
           cam.y = origin.y + dy
@@ -232,7 +233,7 @@ export function Editor() {
     canvas.onpointercancel = release
     canvas.onpointerup = e => {
       if (!drag) return
-      if(snapshot().analysis) return release()
+      if(snapshot().analysis || drag.pan && drag.moved) return release()
       if(snapshot().tool==='box' && drag.start.button===0) {
         if(drag.grab) {
           if(drag.moved) placeGroup(point(e),drag.grab)
@@ -267,8 +268,38 @@ export function Editor() {
       hover = point(e)
       setZoom(zoom)
     }
+    const panKeys=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'])
+    const movementKey=(e:KeyboardEvent)=>e.code || (e.key.length===1?'Key'+e.key.toUpperCase():e.key)
+    const editing=(target:EventTarget|null)=>target instanceof HTMLElement &&
+      (target.matches('input,select,textarea') || target.isContentEditable)
+    const held=new Set<string>()
+    let panFrame=0, lastPan=0
+    function stopPan() {
+      held.clear()
+      cancelAnimationFrame(panFrame)
+      panFrame=0
+    }
+    function pan(time:number) {
+      if(!held.size || editing(document.activeElement) || snapshot().report ||
+         document.querySelector('dialog[open],:popover-open')) return stopPan()
+      const dt=Math.max(0,Math.min(time-lastPan,50))
+      lastPan=time
+      const down=(key:string,arrow:string)=>Number(held.has(key)||held.has(arrow))
+      const dx=down('KeyA','ArrowLeft')-down('KeyD','ArrowRight')
+      const dy=down('KeyW','ArrowUp')-down('KeyS','ArrowDown')
+      if(!drag?.pan && (dx||dy)) {
+        cancelAnimationFrame(flight)
+        const pointer=hover && screen(cam,hover)
+        const step=dt*.65/Math.hypot(dx,dy)
+        cam.x+=dx*step
+        cam.y+=dy*step
+        hover=pointer && world(cam,pointer)
+        paint()
+      }
+      panFrame=requestAnimationFrame(pan)
+    }
     function keyboard(e: KeyboardEvent) {
-      if(document.querySelector('#exchange[open]')) return
+      if(document.querySelector('#exchange[open],#about[open]')) return
       const r=e.code==='KeyR'||e.key.toLowerCase()==='r'
       if(r && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) {
         e.preventDefault()
@@ -284,7 +315,7 @@ export function Editor() {
         return
       }
       if(snapshot().report || document.querySelector(':popover-open')) return
-      if (e.target instanceof HTMLElement && (e.target.matches('input,select,textarea')||e.target.isContentEditable)) return
+      if(editing(e.target)) return
       const shortcut=(letter:string)=>e.code==='Key'+letter || e.key.toUpperCase()===letter
       // Claim the browser's bookmark shortcut only for a live selection.
       const duplicate=shortcut('D') || e.key.toLowerCase()==='в'
@@ -303,6 +334,16 @@ export function Editor() {
         }
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return
+      const code=movementKey(e)
+      if(panKeys.has(code)) {
+        e.preventDefault()
+        held.add(code)
+        if(!panFrame) {
+          lastPan=performance.now()
+          panFrame=requestAnimationFrame(pan)
+        }
+        return
+      }
       if(e.key==='Tab'&&!e.shiftKey) {
         e.preventDefault()
         if(!e.repeat&&!drag) toggleAnalysis()
@@ -358,12 +399,14 @@ export function Editor() {
         else if(hover) erase({x:Math.floor(hover.x),y:Math.floor(hover.y)})
       }
     }
-    function releaseDelete(e:Event) {
+    function releaseKeys(e:Event) {
+      if(e instanceof KeyboardEvent) held.delete(movementKey(e))
+      if(e.type==='blur' || !held.size) stopPan()
       if(e.type==='blur' && drag) release()
       if(e.type==='blur' || (e instanceof KeyboardEvent && e.key==='Delete')) deleteHeld=false
     }
-    window.addEventListener('keyup', releaseDelete)
-    window.addEventListener('blur', releaseDelete)
+    window.addEventListener('keyup', releaseKeys,true)
+    window.addEventListener('blur', releaseKeys)
     window.addEventListener('keydown', keyboard, true)
     window.addEventListener('resize', resize)
     reducedMotion.addEventListener('change',paintOverlay)
@@ -374,8 +417,9 @@ export function Editor() {
       clearTimeout(blink)
       cancelAnimationFrame(flight)
       reducedMotion.removeEventListener('change',paintOverlay)
-      window.removeEventListener('keyup', releaseDelete)
-      window.removeEventListener('blur', releaseDelete)
+      stopPan()
+      window.removeEventListener('keyup', releaseKeys,true)
+      window.removeEventListener('blur', releaseKeys)
       window.removeEventListener('keydown', keyboard, true)
       window.removeEventListener('resize', resize)
     }

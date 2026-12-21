@@ -9,7 +9,8 @@ import { key, position, size, type Building, type Point } from '../types'
 export type Layout = {buildings:Map<string,Building>; links:Link[]}
 // A bridge occupies its entire tile. Its two lanes connect at ports, never
 // by sharing a path cell with a second line.
-export type Occupancy = Map<string,string|Link>
+type Tile = {building?:string; belt?:Link; pipe?:Link}
+export type Occupancy = Map<string,Tile>
 export function* footprint(id:string,b:Building) {
   const {x,y}=position(id), {w,h}=size(b)
   for(let i=0;i<w;i++) for(let j=0;j<h;j++) yield {x:x+i,y:y+j}
@@ -21,9 +22,28 @@ function* entries(layout:Layout):Generator<[Point,string|Link]> {
 export function* occupiedCells(layout:Layout) {
   for(const [p] of entries(layout)) yield p
 }
-export function occupancy(layout:Layout) {
+function conflicts(tile:Tile|undefined,owner:string|Link) {
+  return !!tile && (typeof owner==='string' || !!tile.building || !!tile[owner.from.mode])
+}
+function occupy(map:Occupancy,k:string,owner:string|Link) {
+  const tile=map.get(k)??{}
+  if(typeof owner==='string') tile.building=owner
+  else tile[owner.from.mode]=owner
+  map.set(k,tile)
+}
+export function validOccupancy(layout:Layout) {
+  const seen:Occupancy=new Map()
+  for(const [p,owner] of entries(layout)) {
+    const k=key(p)
+    if(Math.abs(p.x)>1e6 || Math.abs(p.y)>1e6 || conflicts(seen.get(k),owner)) return false
+    occupy(seen,k,owner)
+  }
+  return true
+}
+export function occupancy(layout:Layout,mode?:Mode) {
   const map:Occupancy=new Map()
-  for(const [p,owner] of entries(layout)) map.set(key(p),owner)
+  for(const [p,owner] of entries(layout))
+    if(!mode || typeof owner==='string' || owner.from.mode===mode) occupy(map,key(p),owner)
   return map
 }
 
@@ -41,13 +61,13 @@ export function checkPlacement(base:Layout,block:Layout,plot:PlotSize,occupied=o
   for(const [p,owner] of entries(block)) {
     const k=key(p)
     if(!insidePlot(plot,p)) conflict(t('blockExtendsBeyondTheBuildArea'),p)
-    if(occupied.has(k) || added.has(k)) conflict(t('spaceOccupied'),p)
-    added.set(k,owner)
+    if(conflicts(occupied.get(k),owner) || conflicts(added.get(k),owner)) conflict(t('spaceOccupied'),p)
+    occupy(added,k,owner)
     if(typeof owner!=='string') continue
     neighbors.add(owner)
     for(const d of directions) {
-      const other=occupied.get(key({x:p.x+d.x,y:p.y+d.y}))
-      if(typeof other==='string') neighbors.add(other)
+      const other=occupied.get(key({x:p.x+d.x,y:p.y+d.y}))?.building
+      if(other) neighbors.add(other)
     }
   }
   if(!neighbors.size) return {error,cells}
@@ -57,12 +77,13 @@ export function checkPlacement(base:Layout,block:Layout,plot:PlotSize,occupied=o
     if(l.from.id) modes.set(l.from.id,l.from.mode)
     if(l.to.id) modes.set(l.to.id,l.to.mode)
   }
-  const occupant=(p:Point)=>added.get(key(p))??occupied.get(key(p))
+  const occupant=(tile:Tile|undefined,mode:Mode)=>tile?.building??tile?.[mode]
   const flexible=(id:string)=>machines[building(id).kind].role==='belt' && !modes.has(id)
   for(const id of neighbors) {
     const b=building(id), placed=block.buildings.has(id)
     for(const port of ports(id,b,modes.get(id))) {
-      const front=outside(port), other=occupant(front)
+      const front=outside(port), k=key(front)
+      const other=occupant(added.get(k),port.mode)??occupant(occupied.get(k),port.mode)
       if(isWarehouseDock(b.kind) && other && (placed || added.has(key(front)))) {
         const connected=typeof other!=='string' && (port.out?other.from:other.to).id===id
         if(!connected) conflict(t('depotPortMustFaceAFree'),port,front)

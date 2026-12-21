@@ -7,6 +7,8 @@ export async function testLines(server) {
   const {blueprintJSON,compressBlueprint,parseBlueprint}=await server.ssrLoadModule('/src/exchange.ts')
   const {simulate}=await server.ssrLoadModule('/src/simulation.ts')
   const {linePath}=await server.ssrLoadModule('/src/network.ts')
+  const {readMinis,writeMinis}=await server.ssrLoadModule('/src/miniBlueprints.ts')
+  const {blockOf}=await server.ssrLoadModule('/src/selection.ts')
   const original=snapshot().activeId
   const build=(kind,x,y)=>{choose(kind);click({x,y})}
   const join=(mode,from,to)=>{choose(mode);connect(from);connect(to)}
@@ -20,10 +22,53 @@ export async function testLines(server) {
       assert.equal(restored.saveError,'')
       assert.equal(restored.active.id,activeId)
       assert.deepEqual(restored.active.links,JSON.parse(JSON.stringify(links)))
+      const buildings=new Map([...snapshot().buildings].filter(([,b])=>b.kind!=='pac' && b.kind!=='sub_pac'))
+      writeMinis([{name:'Lines',block:blockOf({buildings,links})}])
+      assert.deepEqual(readMinis()[0].block.links,restored.active.links)
     } finally {
       if(win===undefined) delete globalThis.window
       else globalThis.window=win
     }
+  }
+  for(const first of ['belt','pipe']) {
+    editor.createFactory()
+    build('source',12,8)
+    click({x:12,y:8})
+    editor.configure({resource:'item_iron_ore'})
+    build('sink',12,17)
+    build('pipe_inlet',7,12)
+    click({x:7,y:12})
+    editor.configure({resource:first==='pipe'?'item_gas_inert':'item_liquid_water'})
+    build('pipe_outlet',17,12)
+    build('pylon',8,8)
+    build('pylon',15,15)
+    const cross={x:13,y:13}
+    const starts={belt:{x:13,y:9},pipe:{x:9,y:13}}
+    const ends={belt:{x:13,y:17},pipe:{x:17,y:13}}
+    const second=first==='belt'?'pipe':'belt'
+    join(first,starts[first],ends[first])
+    join(second,starts[second],cross)
+    join(second,cross,ends[second])
+    const {links,factories,activeId}=snapshot()
+    assert.deepEqual(links.map(l=>l.cells.length),[7,7])
+    assert.deepEqual(snapshot().stats.flow,[30,30])
+    assert.ok(links.every(l=>l.cells.some(p=>p.x===13&&p.y===13)))
+    const json=blueprintJSON(factories.find(f=>f.id===activeId))
+    assert.equal(blueprintJSON(await parseBlueprint(await compressBlueprint(json))),json)
+    checkRestore()
+    choose('select')
+    click(cross)
+    assert.equal(snapshot().line.from.mode,'pipe')
+    editor.toggleLayer('pipe')
+    click(cross)
+    assert.equal(snapshot().line.from.mode,'belt')
+    editor.toggleLayer('pipe')
+    choose('erase')
+    click(cross)
+    assert.equal(snapshot().links.find(l=>l.from.mode==='belt').cells.length,7)
+    assert.equal(snapshot().links.filter(l=>l.from.mode==='pipe').length,2)
+    assert.equal(snapshot().stats.flow[snapshot().links.findIndex(l=>l.from.mode==='belt')],30)
+    editor.deleteFactory(activeId)
   }
   for(const mode of ['belt','pipe']) {
     editor.createFactory()
