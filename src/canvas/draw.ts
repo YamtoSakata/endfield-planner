@@ -10,6 +10,7 @@ import { isGridIndependent, isCore, items, machines, recipeById } from '../data/
 import { placeCore } from '../core'
 import { format } from '../simulation'
 import { drawAnalysis } from './analysis'
+import { drawPipePairs } from './pipePairs'
 import { drawIcon, drawProducts } from './indicators'
 import { insidePlot, outsideCell, withinBuildingBounds } from '../plot'
 import { drawForgeZones, drawPerimeter, drawExternalLinks } from './zones'
@@ -38,7 +39,7 @@ export async function preloadIcons(urls:Set<string>) {
 
 type PrintView={state:ReturnType<typeof snapshot>; width:number; height:number}
 export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point | null, repaint:()=>void,
-  drag?:{box?:Point;grab?:Point}, print?:PrintView) {
+  drag?:{box?:Point;grab?:Point;wire?:string}, print?:PrintView) {
   const state=print?.state??snapshot()
   const { buildings, stats, rotation, plot, links, lineCell, tech } = state
   const analysis=print?null:state.analysis
@@ -81,7 +82,10 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
   }
   const hover=pointer&&{x:Math.floor(pointer.x),y:Math.floor(pointer.y)}
   const pointed = hover ? at(buildings,hover) : ''
-  const moving=print?null:state.moving
+  const target=buildings.get(pointed)
+  const wire=drag?.wire??(!print && state.moving && state.moving.id!==pointed && target &&
+    machines[target.kind].pipeDepot && machines[state.moving.building.kind].pipeDepot?state.moving.id:undefined)
+  const moving=print||wire?null:state.moving
   const placing=!moving && hover && !pointed && machines[tool]
   const group=moving?.group??(tool==='box'?state.group:null)
   const stamp=moving && pointer?buildingDestination(moving,pointer):
@@ -314,12 +318,12 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
       ctx.textBaseline='middle'
       ctx.font='bold '+font+'px sans-serif'
       ctx.fillStyle='#f4f4f5'
-      const external = f.role==='source'||f.role==='sink'
-      const asset = f.role==='source' && resource && !f.pipeDepot ? resource : f
+      const external = f.role==='source'||f.role==='sink'||!!f.pipeDepot
+      const asset = f.role==='source' && resource ? resource : f
       const image = bitmap(asset.iconUrl,repaint)
       const compact = height < font*5 && width>height
       const multiple=r?.outputs.length>1
-      const badge=!!(r || ((f.capacity || f.pipeDepot) && b.resource))
+      const badge=!!(r || (f.capacity && b.resource))
       const overview=width<65 || height<26
       const side = Math.min(width*(multiple ? .28 : overview ? .62 : .42),height*(overview ? .78 : .51),core?140:72)
       const cx = overview ? 0 : compact ? -width/2+side/2+6 : multiple ? -width*.28 : badge ? -width*.09 : 0
@@ -339,7 +343,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
       if(!overview) {
         ctx.translate(compact ? side/2 : 0,compact ? 0 : height*.25)
         const textWidth = Math.max(1,width-14-(compact ? side : 0))
-        const depotName=f.pipeDepot && (f.role==='source'?t('inlet'):t('outlet'))+(f.pipeDepot===2?' ×2':'')
+        const depotName=f.pipeDepot && (f.role==='inlet'?t('inlet'):t('outlet'))+(f.pipeDepot===2?' ×2':'')
         ctx.fillStyle='#f4f4f5'
         ctx.fillText(resource?.name ?? depotName ?? f.name,0,external||r||core ? -font*.65 : 0,core?width*.72:textWidth)
         ctx.fillStyle=accent
@@ -347,7 +351,11 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
           ctx.fillText('⚡ '+format(b.kind==='pac'?tech.pac:tech.subPac)+(' '+t('kw')),0,font*.65,width*.68)
         }
         else if (f.role==='source') ctx.fillText(format(stats.drawn[id]??0)+' / '+format(stats.sourceLimits[id]??0)+(' '+t('unitsMin')),0,font*.65,textWidth)
-        else if (external) ctx.fillText((f.pipeDepot?'↑ ':'↓ ')+format(stats.drawn[id]??0)+t('min'),0,font*.65,textWidth)
+        else if (f.pipeDepot && !b.pipePair) {
+          ctx.fillStyle='#ffbf60'
+          ctx.fillText(t('pipeUnpaired'),0,font*.65,textWidth)
+        }
+        else if (external) ctx.fillText((f.role==='outlet'?'↑ ':'↓ ')+format(stats.drawn[id]??0)+t('min'),0,font*.65,textWidth)
         else if (r) {
           const output=stats.machineRates[id]?.outputs[r.outputs[0]?.itemId]
           const label=layers.output&&output!==undefined?format(output)+t('min'):f.name
@@ -425,6 +433,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     }
     ctx.restore()
   }
+  drawPipePairs(ctx,cam,state,!!print,wire,pointer,pointed)
   if(analysis) drawAnalysis(ctx,cam,hover,url=>bitmap(url,repaint))
   if (placing) tile(hover,ghost?.building??{kind:tool,rotation})
   function highlight(block:Block,color:string) {

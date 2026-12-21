@@ -31,9 +31,13 @@ export function corePortLine(links:Link[],port:Port) {
   })
 }
 // Warehouse sockets and the two axes of a bridge are independent flow nodes.
-export function laneKey(p:Port,buildings:Map<string,Building>) {
+export function laneKey(p:Port,buildings:Map<string,Building>,partners:Map<string,string>) {
   const kind=buildings.get(p.id)?.kind
   if(isCore(kind)) return p.id+'/'+portKey(p)
+  if(kind && machines[kind].pipeDepot) {
+    const index=ports(p.id,buildings.get(p.id)!).findIndex(v=>portKey(v)===portKey(p))
+    return (p.out?partners.get(p.id)??p.id:p.id)+'/pipe/'+index
+  }
   return kind==='bridge'?p.id+'/'+(p.side%2):p.id
 }
 // Physical outlet identity stays local to the core even when the side changes.

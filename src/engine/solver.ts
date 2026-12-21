@@ -4,6 +4,7 @@ import { isGridIndependent, isCore, items, machines, recipeById, type Flow, type
 import { laneKey, outletResource, type Link, type Port } from '../network'
 import { capacity, presets, type LimitKey, type Technology } from '../technology'
 import { gasCoverage } from './coverage'
+import { pipePartners } from '../pipelines'
 import { position, type Building } from '../types'
 
 type Rates = Record<string, number>
@@ -42,10 +43,19 @@ function totals(flows: Flow[]) {
 
 function graph(buildings: Map<string,Building>, links: Link[], tech: Technology, active: Set<string>) {
   const nodes = new Map<string, Node>()
+  const partners=pipePartners(buildings)
   const counts: Rates = {}
   function lane(p:Port) {
-    const key=laneKey(p,buildings)
+    const key=laneKey(p,buildings,partners)
     const b=buildings.get(p.id)!
+    // Both ends share one conservation equation per local socket. A missing
+    // partner leaves a closed end, never a warehouse withdrawal or delivery.
+    if(machines[b.kind].pipeDepot && !nodes.has(key)) {
+      const peer=partners.get(p.id)
+      nodes.set(key,{id:p.out && peer?peer:p.id,building:{kind:'bridge',rotation:0},
+        incoming:[],outgoing:[],inputs:{},outputs:{},maxLoad:1,
+        active:!!peer && active.has(peer) && active.has(p.id)})
+    }
     // A belt returning goods to the core must not create a feedback loop
     // with an unrelated withdrawal. Each connected socket is its own depot.
     if(isCore(b.kind) && !nodes.has(key)) {
@@ -55,7 +65,7 @@ function graph(buildings: Map<string,Building>, links: Link[], tech: Technology,
     return nodes.get(key)!
   }
   for (const [id,building] of buildings) {
-    if(isCore(building.kind)) continue
+    if(isCore(building.kind) || machines[building.kind].pipeDepot) continue
     const recipe = recipeById[building.recipe ?? '']
     const inputs = totals(recipe?.inputs ?? [])
     const sustain = machines[building.kind].sustain
@@ -91,7 +101,7 @@ function graph(buildings: Map<string,Building>, links: Link[], tech: Technology,
     if (to.id) to.incoming.push(index)
     return {index, from, to, link, cap:capacity(link, buildings, tech), materials:new Set()}
   })
-  return {nodes:[...nodes.values()], edges}
+  return {nodes:[...nodes.values()], edges, partners}
 }
 
 // Trace product types independently of numeric flow. A blocked merger must still
@@ -611,7 +621,7 @@ function diagnostics(nodes: Node[], edges: Edge[], flow: number[], loads: Rates,
 export function solveFactory(buildings: Map<string,Building>, links: Link[], tech: Technology = presets.II,
   active = new Set(buildings.keys()),
   baseGeneration = 0, demand = 0, rawCaps?:Rates,gates=new Set<number>()) {
-  const {nodes,edges} = graph(buildings,links,tech,active)
+  const {nodes,edges,partners} = graph(buildings,links,tech,active)
   for(const i of gates) {
     const edge=edges[i]
     edge.gate=true
@@ -690,6 +700,8 @@ export function solveFactory(buildings: Map<string,Building>, links: Link[], tec
       add(machineRates[n.id].outputs,converted.product,share)
     }
     if (role(from) === 'source') add(drawn,from.id,rate)
+    const {link}=edges[index]
+    for(const p of [link.from,link.to]) if(partners.has(p.id)) add(drawn,p.id,rate)
     if (role(to) === 'sink' && !gates.has(index)) {
       if(converted&&changed>EPS) add(exports[to.id],converted.product,changed)
       if(rate-changed>EPS) add(exports[to.id],item,rate-changed)
@@ -700,6 +712,6 @@ export function solveFactory(buildings: Map<string,Building>, links: Link[], tec
     if (power > EPS || approximate) return {flow,loads,approximate}
     return optimize(nodes,edges,{flow,loads})
   }
-  return {flow, changes, loads, drawn, sourceLimits, supplies, exports, machineRates, nominal, missingFluids, project, generation, demand, power, approximate, iterations,
+  return {flow, changes, loads, drawn, sourceLimits, supplies, exports, machineRates, nominal, missingFluids, project, generation, demand, power, approximate, iterations, partners,
     ...diagnostics(nodes,edges,flow,loads,cyclic)}
 }

@@ -83,14 +83,14 @@ export async function testFactories(server) {
     assert.equal(autoRecipes(migrated.active.buildings,[]).get('0,3').recipe,'furnance_iron_nugget_1')
     assert.equal(values.get('aic.blueprint.v1'),legacy)
     const valid=JSON.parse(values.get(key))
-    assert.equal(valid.schemaVersion,7)
+    assert.equal(valid.schemaVersion,8)
     const data={activeId:migrated.active.id,factories:migrated.factories}
     const v6=JSON.stringify({...valid,schemaVersion:6})
     values.set(key,v6)
     const previous=openLibrary()
     assert.equal(previous.save({activeId:previous.active.id,factories:previous.factories}),'')
     assert.equal(values.get(key+'.v6'),v6)
-    assert.equal(JSON.parse(values.get(key)).schemaVersion,7)
+    assert.equal(JSON.parse(values.get(key)).schemaVersion,8)
     for(const broken of ['{',JSON.stringify({...valid,schemaVersion:999}),JSON.stringify({...valid,factories:[...valid.factories,null]})]) {
       values.set(key,broken)
       const protectedStore=openLibrary()
@@ -129,7 +129,9 @@ export async function testFactories(server) {
       assert.equal(library.saveError,'')
       const plan=library.active
       assert.deepEqual(plan.links.map(l=>l.from.y),y?[5,7]:[1,3])
-      assert.deepEqual(simulate(plan.buildings,plan.links).flow,[18,18])
+      assert.deepEqual(simulate(plan.buildings,plan.links).flow,[0,0])
+      assert.equal(plan.buildings.get(plan.links[0].from.id).kind,'pipe_outlet_dual')
+      assert.equal(plan.buildings.get(plan.links[0].to.id).kind,'pipe_inlet_dual')
       assert.equal(library.save({factories:library.factories,activeId:plan.id}),'')
       assert.equal(values.get('aic.factories'),raw)
       assert.deepEqual(openLibrary().active.links,plan.links)

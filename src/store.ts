@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react'
 import { factoryName, newFactory, newFactoryId, openLibrary, type Blueprint } from './blueprint'
 import { autoRecipes } from './engine/solver'
 import { placeCore } from './core'
+import { compatibleEnds, maxPipeDistance, newPipePair, pipeDistance, pipePartners } from './pipelines'
 import { availableItems, isCore } from './data/database'
 import { defaultLocation, externalSocket, locationIds, locations, insidePlot, isPlotSize, isWuling, outsideCell, outsideCount, type LocationId } from './plot'
 import { at, key, position, size, type Building, type Point, type Tool } from './types'
@@ -55,7 +56,7 @@ function loadFactory(factory:Blueprint,factories:Blueprint[]) {
     ...evaluateFactory(factory), tool:'select', selected:'', rotation:0, zoom:1,
   }
 }
-let state={...loadFactory(library.active,library.factories),saveError:library.saveError,report:false,layers:{power:true,gas:true,forge:true,belt:true,pipe:true,heat:false,output:true,motion:true}}
+let state={...loadFactory(library.active,library.factories),saveError:library.saveError,report:false,layers:{power:true,gas:true,forge:true,belt:true,pipe:true,heat:false,output:true,motion:true,pairs:true}}
 const listeners = new Set<() => void>()
 function subscribe(fn: () => void) {
   listeners.add(fn)
@@ -238,8 +239,17 @@ export function copyGroup(duplicate=false) {
 }
 export function pasteGroup(block=clipboard) {
   if(!block) return false
+  const partners=pipePartners(block.buildings)
+  const buildings=new Map(block.buildings)
+  for(const [id,b] of buildings) if(b.pipePair) {
+    const peer=partners.get(id)
+    if(peer && id>peer) continue
+    const pipePair=peer?newPipePair():undefined
+    buildings.set(id,{...b,pipePair})
+    if(peer) buildings.set(peer,{...buildings.get(peer)!,pipePair})
+  }
   choose('box')
-  update({group:selection(block,state,'paste')})
+  update({group:selection({...block,buildings},state,'paste')})
   return true
 }
 export function moveGroup() {
@@ -250,7 +260,9 @@ export function deleteGroup() {
   const {group}=state
   if(!group) return
   if(group.mode!=='selected') return choose('box')
-  update({...group.base,group:null,notice:''})
+  const buildings=new Map(group.base.buildings)
+  for(const id of group.block.buildings.keys()) freePartner(buildings,id)
+  update({buildings,links:group.base.links,group:null,notice:''})
 }
 function commitGroup(group:Selection,block:Block,transformed=false) {
   const error=placementError(group,block,state.plot)
@@ -338,6 +350,30 @@ export function click(cell: Point) {
   else if(error) notify(error)
 }
 export const selectCorePort=(corePort:number)=>update({corePort})
+export function pipePairError(a:string,b:string) {
+  const {buildings,stats}=state
+  if(!compatibleEnds(buildings.get(a),buildings.get(b))) return t('pipePairMismatch')
+  if(pipeDistance(buildings,a,b)>maxPipeDistance) return t('pipeTooFar')
+  if(stats.partners.has(a) || stats.partners.has(b)) return t('pipePairBusy')
+}
+export function pairPipes(a:string,b:string) {
+  const error=pipePairError(a,b)
+  if(error) return notify(error)
+  const buildings=new Map(state.buildings), pipePair=newPipePair()
+  for(const id of [a,b]) buildings.set(id,{...buildings.get(id)!,pipePair})
+  update({buildings,notice:'',selected:'',line:null,tool:'select'})
+}
+function freePartner(buildings:Map<string,Building>,id:string) {
+  const peer=state.stats.partners.get(id)
+  if(peer && buildings.has(peer)) buildings.set(peer,{...buildings.get(peer)!,pipePair:undefined})
+}
+export function unpairPipe(id:string) {
+  if(!state.stats.partners.has(id)) return
+  const buildings=new Map(state.buildings)
+  freePartner(buildings,id)
+  buildings.set(id,{...buildings.get(id)!,pipePair:undefined})
+  update({buildings,notice:''})
+}
 export function configureOutlet(port:Port,resource?:string) {
   const b=state.buildings.get(port.id)
   if(!b || !isCore(b.kind)) return
@@ -393,6 +429,7 @@ export function remove(id = state.selected) {
   if(!id&&state.line) return deleteLine(state.line,state.lineCell)
   const buildings = new Map(state.buildings)
   if (!buildings.delete(id)) return
+  freePartner(buildings,id)
   update({buildings,line:null,links:detach(id),start:null,selected:id===state.selected?'':state.selected})
 }
 function detach(id:string) {

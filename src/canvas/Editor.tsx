@@ -1,6 +1,8 @@
 import { t } from '../i18n'
 import {isLine, lineAt, ports} from '../network'
-import {isCore} from '../data/database'
+import {isCore, machines} from '../data/database'
+import { pipeHandle } from '../pipelines'
+import { pairPipes } from '../store'
 import { RotateCw } from 'lucide-react'
 import { rotateView, screen, world } from './camera'
 import { useEffect, useRef, useState } from 'react'
@@ -29,7 +31,14 @@ export function Editor() {
     const cam = { x: 0, y: 0, zoom: snapshot().zoom, angle:0 }
     let hover: Point | null = null
     let deleteHeld=false
-    let drag: { start: PointerEvent; origin: Point; moved: boolean; finishing:boolean; deleting:boolean; pan:boolean; building?:{id:string;grab:Point}; outlet?:Point; box?:Point; grab?:Point } | null = null
+    let drag: { start: PointerEvent; origin: Point; moved: boolean; finishing:boolean; deleting:boolean; pan:boolean; building?:{id:string;grab:Point}; wire?:string; outlet?:Point; box?:Point; grab?:Point } | null = null
+    function handleAt(p:Point) {
+      const {buildings}=snapshot()
+      const id=at(buildings,p), b=buildings.get(id)
+      if(!b || !machines[b.kind].pipeDepot) return
+      const handle=pipeHandle(id,b)
+      if(Math.hypot(p.x-handle.x,p.y-handle.y)<=.5) return id
+    }
     function inGroup(p:Point) {
       const group=snapshot().group
       return group?.mode==='selected' && (at(group.block.buildings,p) || lineAt(group.block.links,p))
@@ -193,6 +202,7 @@ export function Editor() {
         const p=cell(e), id=at(buildings,p)
         const b=buildings.get(id)
         if(b && isCore(b.kind) && ports(id,b).some(v=>v.out && key(v)===key(p))) drag.outlet=p
+        else if(b && handleAt(point(e))) drag.wire=id
         else if(b) {
           drag.building={id,grab:p}
           hover=point(e)
@@ -219,7 +229,7 @@ export function Editor() {
       hover = point(e)
       if(!drag) {
         const {buildings,tool,analysis}=snapshot()
-        canvas.style.cursor=!analysis && (tool==='box'?inGroup(cell(e)):
+        canvas.style.cursor=!analysis && tool==='select' && handleAt(hover)?'crosshair':!analysis && (tool==='box'?inGroup(cell(e)):
           tool!=='erase' && !isLine(tool) && at(buildings,cell(e)))?'grab':''
       } else if((drag.building || drag.grab) && drag.moved) canvas.style.cursor='grabbing'
       paint()
@@ -241,7 +251,16 @@ export function Editor() {
         else click(cell(e))
       } else if(drag.deleting && drag.start.button===0) {
         if(!drag.moved) erase(cell(e))
-      } else if(drag.moved && drag.building) moveBuilding(point(e))
+      } else if(drag.moved && drag.wire) {
+        const target=at(snapshot().buildings,cell(e))
+        if(target && target!==drag.wire) pairPipes(drag.wire,target)
+      } else if(drag.moved && drag.building) {
+        const {buildings}=snapshot(), target=at(buildings,cell(e))
+        const a=buildings.get(drag.building.id), b=buildings.get(target)
+        if(target!==drag.building.id && a && b && machines[a.kind].pipeDepot && machines[b.kind].pipeDepot)
+          pairPipes(drag.building.id,target)
+        else moveBuilding(point(e))
+      }
       else if(drag.start.button===0&&isLine(snapshot().tool)) {
         if(snapshot().start&&(drag.finishing||drag.moved)) {
           connect(point(e))
@@ -351,6 +370,10 @@ export function Editor() {
       if(e.repeat) return
       if(snapshot().analysis) {
         if(e.key==='Escape') toggleAnalysis()
+        return
+      }
+      if(drag?.wire) {
+        if(e.key==='Escape') release()
         return
       }
       if(drag?.building) {

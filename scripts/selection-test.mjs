@@ -58,8 +58,8 @@ export async function testSelection(server) {
   const build=(kind,x,y)=>{choose(kind);click(p(x,y))}
   build('source',10,10)
   build('sink',10,20)
-  build('pipe_inlet_dual',16,10)
-  build('pipe_outlet_dual',23,10)
+  build('pipe_outlet_dual',16,10)
+  build('pipe_inlet_dual',23,10)
   choose('belt')
   connect(p(11,11))
   connect(p(11,20))
@@ -78,7 +78,7 @@ export async function testSelection(server) {
   assert.deepEqual(turned.origin,p(12,8))
   assert.deepEqual([turned.w,turned.h],[12,16])
   assert.equal(turned.buildings.get('22,8').kind,'source')
-  assert.equal(turned.buildings.get('19,14').kind,'pipe_inlet_dual')
+  assert.equal(turned.buildings.get('19,14').kind,'pipe_outlet_dual')
   assert.equal(turned.buildings.get('22,18').kind,'splitter')
   for(const [i,l] of mixed.links.entries()) {
     const result=turned.links[i]
@@ -93,7 +93,7 @@ export async function testSelection(server) {
   editor.deleteFactory(mixedId)
 
   editor.createFactory()
-  build('pipe_outlet_dual',10,10)
+  build('pipe_inlet_dual',10,10)
   build('pylon',6,9)
   choose('box')
   selectBox(p(10,10),p(12,14))

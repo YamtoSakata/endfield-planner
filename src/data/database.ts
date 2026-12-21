@@ -51,7 +51,7 @@ export interface Facility {
   cacheSlots?: number
   sustain?: {itemId:string; ratePerMinute:number}
   recipes: Recipe[]
-  role: 'source' | 'sink' | 'machine' | 'belt'
+  role: 'source' | 'sink' | 'machine' | 'belt' | 'inlet' | 'outlet'
   capacity?: number
   pipeDepot?: 1 | 2
 }
@@ -129,13 +129,13 @@ for(const [id,name,width] of [
     iconUrl:import.meta.env.BASE_URL+'images/facilities/'+id+'.svg'}))
 }
 for(const [id,name,role,ports,image] of [
-  ['pipe_inlet','pipelineInlet','source',1,'images/pipe_inlet.png'],
-  ['pipe_outlet','pipelineOutlet','sink',1,'images/pipe_outlet.png'],
-  ['pipe_inlet_dual','distributionPipelineInlet','source',2,'images/pipe_dist_inlet.png'],
-  ['pipe_outlet_dual','distributionPipelineOutlet','sink',2,'images/pipe_dist_outlet.png'],
+  ['pipe_inlet','pipelineInlet','inlet',1,'images/pipe_inlet.png'],
+  ['pipe_outlet','pipelineOutlet','outlet',1,'images/pipe_outlet.png'],
+  ['pipe_inlet_dual','distributionPipelineInlet','inlet',2,'images/pipe_dist_inlet.png'],
+  ['pipe_outlet_dual','distributionPipelineOutlet','outlet',2,'images/pipe_dist_outlet.png'],
 ] as const) {
   const pipe={belt:[],pipe:[{ports}]}
-  const node=special(id,name,role,role==='sink'?pipe:empty,role==='source'?pipe:empty)
+  const node=special(id,name,role,role==='inlet'?pipe:empty,role==='outlet'?pipe:empty)
   facilities.push(Object.assign(node,{iconUrl:imageUrl({image}),pipeDepot:ports,tier:ports===1?2:4,
     footprint:{width:3,depth:ports===1?3:5}}))
 }
@@ -150,10 +150,10 @@ machines.pylon.footprint={width:4,depth:4}
 const fieldEquipment=new Set(['pylon','miner_1','miner_2','miner_3','pump_1','pump_2','gas_pump_1'])
 export const allowsOutside=(kind:string)=>fieldEquipment.has(kind)||!!machines[kind]?.pipeDepot
 export const isGridIndependent=(kind:string)=>isBeltDepot(kind)||kind==='depot_port'||kind==='depot_section'||
-  kind==='miner_1'||machines[kind].role==='belt'
+  kind==='miner_1'||!!machines[kind].pipeDepot||machines[kind].role==='belt'
 
 export function availableItems(kind:string) {
-  if(machines[kind].pipeDepot) return resources.filter(i=>i.phase!=='solid')
+  if(machines[kind].pipeDepot) return []
   if(kind==='pump_1') return resources.filter(i=>i.phase==='liquid')
   if(kind==='unloader_1'||isCore(kind)) return resources.filter(i=>i.phase==='solid')
   return resources.filter(i=>kind==='source' || i.sourceFacility===kind)

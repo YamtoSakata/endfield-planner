@@ -1,4 +1,5 @@
 import { t, onLanguageChange } from './i18n'
+import { pipePartners } from './pipelines'
 import { centeredCore, coreKind, placeCore } from './core'
 import { isCore, items, machines, recipeById } from './data/database'
 import { clear, isLine, outletKey, ports, route, type Link, type Port } from './network'
@@ -19,7 +20,16 @@ export type Blueprint = {
 }
 
 type Library = {factories:Blueprint[]; activeId:string}
-export const schemaVersion=7
+export const schemaVersion=8
+// Old sources were called inlets. Preserve their physical sockets and paths,
+// dropping the obsolete stock selection without guessing remote partners.
+export function upgradePipelines(buildings:Map<string,Building>) {
+  for(const b of buildings.values()) if(machines[b.kind]?.pipeDepot) {
+    b.kind=b.kind.includes('inlet')?b.kind.replace('inlet','outlet'):b.kind.replace('outlet','inlet')
+    delete b.resource
+    delete b.pipePair
+  }
+}
 const activeKey='aic.activeLocation'
 const storageKey=(location:LocationId)=>'aic.factories.'+location
 export function factoryName(f:Blueprint) {
@@ -38,10 +48,13 @@ const cell=(p:Point)=>Number.isSafeInteger(p.x) && Number.isSafeInteger(p.y)
 // Validate the physical graph independently of the current plot. Shrinking
 // the plot is allowed to leave existing buildings and lines outside it.
 export function validGraph(buildings:Blueprint['buildings'],links:Link[]) {
+  const partners=pipePartners(buildings)
   for(const [id,b] of buildings) {
     const p=position(id)
     if(!cell(p) || key(p)!==id || typeof b.kind!=='string' || !Object.hasOwn(machines,b.kind) || ![0,90,180,270].includes(b.rotation)) return false
     if(b.mirrored!==undefined && (typeof b.mirrored!=='boolean' || isCore(b.kind))) return false
+    if(b.pipePair!==undefined && (typeof b.pipePair!=='string' || !partners.has(id))) return false
+    if(machines[b.kind].pipeDepot && b.resource!==undefined) return false
     if(b.resource!==undefined && (typeof b.resource!=='string' || !Object.hasOwn(items,b.resource))) return false
     if(isCore(b.kind) && b.resource && items[b.resource].phase!=='solid') return false
     if(b.portResources!==undefined) {
@@ -198,6 +211,7 @@ function decode(data:Stored,version:number):Blueprint|null {
     const location=legacy?defaultLocation(data.plot):data.location
     if(!Object.hasOwn(locations,location) || locations[location].size!==data.plot) return null
     const buildings=new Map<string,Building>(data.buildings)
+    if(version<8) upgradePipelines(buildings)
     const oldPoles=version<4?[...buildings].filter(([,b])=>b.kind==='pylon'):[]
     for(const [id] of oldPoles) buildings.delete(id)
     const original=legacy?upgradeSockets(buildings,data.links,data.plot):data.links
@@ -238,7 +252,7 @@ type Shelf={factories:Blueprint[];active:Blueprint;saveError:string}
 
 function readFactories(data:{schemaVersion:number;factories:Stored[];activeId:string},location?:LocationId) {
   const version=data.schemaVersion
-  if(location ? version!==schemaVersion && version!==6 : ![2,3,4,5].includes(version)) throw Error()
+  if(location ? ![6,7,schemaVersion].includes(version) : ![2,3,4,5].includes(version)) throw Error()
   const factories:Blueprint[]=[]
   let warning=''
   let damaged=false

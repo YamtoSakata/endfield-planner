@@ -2,7 +2,7 @@
 export type Point = { x: number; y: number }
 export type Camera = Point & { zoom: number; angle:number }
 // A recipe without this flag is pinned, including recipes in legacy saves.
-export type Building = { kind: string; rotation: number; mirrored?: boolean; recipe?: string; autoRecipe?: boolean; resource?: string; portResources?: Record<string,string> }
+export type Building = { kind: string; rotation: number; mirrored?: boolean; recipe?: string; autoRecipe?: boolean; resource?: string; portResources?: Record<string,string>; pipePair?: string }
 export type Tool = string
 export const CELL = 40
 export const key = ({ x, y }: Point) => x + ',' + y

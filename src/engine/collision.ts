@@ -3,6 +3,7 @@ import { allowsOutside, isCore, machines } from '../data/database'
 import { depotError, depotNetwork, isDepotLink, isDock, isWarehouseDock } from '../depot'
 import type { Link } from '../network'
 import { insidePlot, lineBounds, type PlotSize } from '../plot'
+import { maxPipeDistance, pipeDistance, pipePartners } from '../pipelines'
 import { directions, outside, ports, type Mode } from '../ports'
 import { key, position, size, type Building, type Point } from '../types'
 
@@ -75,6 +76,17 @@ export function checkPlacement(base:Layout,block:Layout,plot:PlotSize,occupied=o
     }
   }
   if(!neighbors.size) return {error,cells}
+  // Check the preview and the committed move against the same distance,
+  // including when a selection contains only one end of the pair.
+  if(!error && [...block.buildings.values()].some(b=>b.pipePair)) {
+    const layout=new Map([...base.buildings,...block.buildings])
+    const partners=pipePartners(layout,false)
+    for(const [id,b] of block.buildings) {
+      const peer=partners.get(id)
+      if(peer && pipeDistance(layout,id,peer)>maxPipeDistance)
+        conflict(t('pipeTooFar'),...footprint(id,b))
+    }
+  }
   const building=(id:string)=>block.buildings.get(id)??base.buildings.get(id)!
   const modes=new Map<string,Mode>()
   for(const links of [base.links,block.links]) for(const l of links) {

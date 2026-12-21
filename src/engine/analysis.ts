@@ -60,7 +60,7 @@ function recipeGroups(buildings:Map<string,Building>, links:Link[], stats:Stats)
   }
   for(const {from,to} of links) {
     if(!from.id || !to.id) continue
-    const a=laneKey(from,buildings), b=laneKey(to,buildings)
+    const a=laneKey(from,buildings,stats.partners), b=laneKey(to,buildings,stats.partners)
     adjacent(a).add(b)
     adjacent(b).add(a)
   }
@@ -170,6 +170,7 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
     else if(n && !n.active && r.gasEnv) hit(id,t('gasEnvironment'),t('requiresGasEnvironment')+gasName(r.gasEnv!)+(' '+t('andAFullyLoadedGasDispersing')),{critical:true})
     else if(n && !n.maxLoad) hit(id,t('incompleteGroup'),(t('buildingsNeededWithThisRecipePer')+' ')+r.facilitiesPerRun,{action:'add',critical:true})
     else if(f.recipes.length && !r) hit(id,t('noRecipe'),t('chooseARecipeInTheBuilding'),{critical:true})
+    else if(f.pipeDepot && !stats.partners.has(id)) hit(id,t('pipeUnpaired'),t('pipePairHint'),{critical:true})
     else if(f.role==='source' && !b.resource) hit(id,t('noRawMaterial'),t('chooseAResourceToSupply'),{critical:true})
     else if(stats.mixed.has(id)) hit(id,t('mixedResources'),t('routeDifferentResourcesThroughSeparateLines'),{critical:true})
     if(n && !r.outputs.length && (b.kind==='liquid_cleaner_1'||b.kind==='liquid_clean_gate_1')) {
@@ -236,16 +237,12 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
       if(max===undefined || (expand ? potential<=max+EPS : max!==c.max)) continue
       const count=Math.ceil(potential/max-EPS)
       const depot=machines[buildings.get(port.id)!.kind]
-      const freePipe=depot.pipeDepot && (port.out?outgoing:incoming).get(port.id)!.length<depot.pipeDepot
-      const advice=depot.pipeDepot
-        ? freePipe
-          ? t('connectASecondPipeToThe') : t('addAnother')+depot.name+'».'
-        :isCore(depot.id) ? t('connectAnExtraPortOn')+depot.name+'».'
+      const advice=isCore(depot.id) ? t('connectAnExtraPortOn')+depot.name+'».'
         :count>2 ? (t('requiredDepotPortsFor')+' ')+name+' · '+count+'.' : (t('addASecondDepot')+' «')+name+'».'
       hit(port.id,rate<max-EPS?t('afterExpansionDepotPort'):t('depotPortLimit'),
         resource+' · '+ratio(max)+'. '+advice+goal,
-        {item,action:isCore(depot.id)||freePipe?undefined:action,port,
-          summary:depot.pipeDepot?ratio(max):ratio(max)+' · '+name+' ×'+Math.max(2,count)})
+        {item,action:isCore(depot.id)?undefined:action,port,
+          summary:ratio(max)+' · '+name+' ×'+Math.max(2,count)})
       if(expand) marks.get(target)!.action='add'
     }
     const max=Math.min(...Object.values(transport))
@@ -281,8 +278,10 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
         if((stats.loads[id]??0)>=n.maxLoad-EPS) continue
         if(Object.keys(n.inputs).some(k=>!incoming.get(id)!.some(j=>stats.constraints[j].item===k))) return true
       }
-      for(const j of incoming.get(id)!) {
-        if(laneKey(links[j].to,buildings)!==laneKey(from,buildings)) continue
+      const upstream=f.role==='outlet'?stats.partners.get(id):id
+      if(!upstream) return true
+      for(const j of incoming.get(upstream)!) {
+        if(laneKey(links[j].to,buildings,stats.partners)!==laneKey(from,buildings,stats.partners)) continue
         if(n && !n.inputs[stats.constraints[j].item??'']) continue
         seen.add(j)
       }
@@ -293,15 +292,16 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
     const mark=marks.get(id)!, f=machines[b.kind], n=stats.nominal[id]
     const ins=incoming.get(id)!, outs=outgoing.get(id)!
     if(f.role!=='machine') {
-      const edges=f.role==='source'?outs:ins
+      const outputs=f.role==='source'||f.role==='outlet'
+      const edges=outputs?outs:ins
       const flow=edges.reduce((s,i)=>s+stats.flow[i],0)
       const depot=depotLimit(b.kind,tech)
-      const limit=f.pipeDepot ? f.pipeDepot*Math.min(tech.pipe,depot!)
+      const limit=f.pipeDepot ? f.pipeDepot*tech.pipe
         : f.capacity??edges.reduce((s,i)=>s+(depot??stats.constraints[i].max),0)
       mark.item??=stats.constraints[edges[0]]?.item
       if(limit) mark.load=flow/limit
       if(!mark.findings.length && (!edges.length || (f.role==='belt' && !outs.length)))
-        hit(id,t('missingLine'),(t('connect')+' ')+(!ins.length&&f.role!=='source'?t('theInput'):t('theOutput')),{item:mark.item,critical:true})
+        hit(id,t('missingLine'),(t('connect')+' ')+(!ins.length&&!outputs?t('theInput'):t('theOutput')),{item:mark.item,critical:true})
       if(f.capacity) {
         const needed=outs.reduce((s,i)=>s+plan.flow[i],0)
         if(needed>f.capacity+EPS) hit(id,t('addPump'),(t('requiredFlowIs')+' ')+format(needed)+(' '+t('unitsMinPumpsToAdd')+' ')+

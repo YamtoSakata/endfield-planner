@@ -11,6 +11,7 @@ import {testLines} from './line-test.mjs'
 import {testSelection} from './selection-test.mjs'
 import {testCollision} from './collision-test.mjs'
 import {testExchange} from './exchange-test.mjs'
+import {testPipelines} from './pipelines-test.mjs'
 
 const server = await createServer({server:{middlewareMode:true,hmr:false}})
 try {
@@ -25,6 +26,7 @@ try {
   await testSelection(server)
   await testFactories(server)
   await testExchange(server)
+  await testPipelines(server)
   const {simulate} = await server.ssrLoadModule('/src/simulation.ts')
   const {presets} = await server.ssrLoadModule('/src/technology.ts')
   const {recipes,resources,facilities,availableItems} = await server.ssrLoadModule('/src/data/database.ts')
@@ -54,8 +56,8 @@ try {
   const liquids=availableItems('pump_1')
   assert.ok(liquids.some(i=>i.id==='item_liquid_sewage'))
   assert.deepEqual(liquids,resources.filter(i=>i.phase==='liquid'))
-  for(const kind of ['pipe_inlet','pipe_inlet_dual'])
-    assert.deepEqual(availableItems(kind),resources.filter(i=>i.phase!=='solid'))
+  for(const kind of ['pipe_inlet','pipe_inlet_dual','pipe_outlet','pipe_outlet_dual'])
+    assert.deepEqual(availableItems(kind),[])
   assert.deepEqual(Object.values(presets).map(t=>[t.pac,t.belt,t.pipe,t.depotIn,t.depotOut]),[
     [200,30,30,30,30],[200,60,60,30,30],[200,120,120,60,60],[200,120,120,60,60]
   ])
@@ -77,8 +79,8 @@ try {
   rigs.set('10,3',unit('pylon'))
   assert.equal(simulate(rigs).demand,15)
   for(const suffix of ['','_dual']) {
-    const source={...unit('pipe_inlet'+suffix),resource:suffix?'item_gas_inert':'item_liquid_water'}
-    const sink=unit('pipe_outlet'+suffix)
+    const source=unit('pipe_outlet'+suffix)
+    const sink=unit('pipe_inlet'+suffix)
     const depth=suffix?5:3, offsets=suffix?[1,3]:[1]
     for(const node of [source,sink]) for(const rotation of [0,90,180,270]) {
       const b={...node,rotation}, out=node===source
@@ -101,29 +103,14 @@ try {
       assert.equal(cells.length,4)
       pipes.push({from,to,cells})
     })
-    for(const tech of [...Object.values(presets),{...presets.II,pipe:10}]) {
-      for(let count=1;count<=pipes.length;count++) {
-        const lines=pipes.slice(0,count)
-        const supplied=simulate(plan,lines,tech)
-        const rate=Math.min(tech.pipe,tech.depotIn,tech.depotOut)
-        assert.deepEqual(supplied.flow,lines.map(()=>rate))
-        assert.equal(supplied.drawn['0,0'],count*rate)
-        assert.equal(supplied.sourceLimits['0,0'],count*rate)
-        assert.equal(supplied.exports['7,0'][source.resource],count*rate)
-        const analysis=analyze(plan,lines,tech,supplied)
-        for(const id of ['0,0','7,0']) assert.equal(analysis.marks.get(id).load,count/pipes.length)
-        assert.equal(analysis.inputs[0].rate,count*rate)
-        assert.deepEqual(analysis.outputs,[])
-        const [row]=resourceReport(plan,supplied)
-        assert.equal(row.category,'fluid')
-        assert.equal(row.current.production,count*rate)
-        assert.equal(row.theoretical.production,count*rate)
-      }
-    }
-    pipes[0].limit=12.375
-    assert.equal(simulate(plan,pipes).drawn['0,0'],suffix?42.375:12.375)
-    for(const field of ['depotIn','depotOut'])
-      assert.deepEqual(simulate(plan,pipes,{...presets.II,[field]:4}).flow,pipes.map(()=>4))
+    const stopped=simulate(plan,pipes)
+    assert.deepEqual(stopped.flow,pipes.map(()=>0))
+    assert.deepEqual(stopped.supplies,[])
+    assert.deepEqual(stopped.exports,{})
+    assert.deepEqual(resourceReport(plan,stopped),[])
+    const analysis=analyze(plan,pipes,presets.II,stopped)
+    assert.ok(analysis.marks.get('0,0').findings.length)
+    assert.ok(analysis.marks.get('7,0').findings.length)
   }
   for(const f of facilities) for(const rotation of [0,90,180,270]) {
     const ps=ports('0,0',{kind:f.id,rotation})

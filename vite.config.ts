@@ -11,7 +11,7 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             {name:'catalog',test:/catalog\.json$/},
-            {name:'locales',test:/[\\/]locales[\\/]/},
+            {name:'locales',test:/[\\/]locales[\\/]|[\\/]src[\\/](ru|en)\.json$/},
           ],
         },
       },

@@ -73,7 +73,7 @@ export function Technology() {
     <h3>{ru?'Слои карты':'Map layers'}</h3>
     <div className="grid grid-cols-2 gap-1">
       {(Object.keys(layers) as (keyof typeof layers)[]).map((k,i)=><label key={k} className="flex items-center gap-2">
-        <input type="checkbox" className="accent-amber-400" checked={layers[k]} onChange={()=>toggleLayer(k)}/>{labels[i]}
+        <input type="checkbox" className="accent-amber-400" checked={layers[k]} onChange={()=>toggleLayer(k)}/>{k==='pairs'?t('pipePairLayer'):labels[i]}
       </label>)}
     </div>
     {stats.approximate&&<p className="text-rose-300">{t('flowCalculationDidNotConvergeShowing')}</p>}

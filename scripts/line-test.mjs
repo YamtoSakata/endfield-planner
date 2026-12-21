@@ -36,10 +36,10 @@ export async function testLines(server) {
     click({x:12,y:8})
     editor.configure({resource:'item_iron_ore'})
     build('sink',12,17)
-    build('pipe_inlet',7,12)
+    build('pump_1',7,12)
     click({x:7,y:12})
-    editor.configure({resource:first==='pipe'?'item_gas_inert':'item_liquid_water'})
-    build('pipe_outlet',17,12)
+    editor.configure({resource:'item_liquid_sewage'})
+    build('liquid_cleaner_1',17,12)
     build('pylon',8,8)
     build('pylon',15,15)
     const cross={x:13,y:13}

@@ -8,7 +8,8 @@ import { fluidDetail, fluidWarning } from '../engine/analysis'
 import { compatibleRecipes } from '../engine/solver'
 import { isDepotLink } from '../depot'
 import { availableItems, isGridIndependent, isCore, items, machines, recipeById, type Ports, type Flow } from '../data/database'
-import { selectCorePort, selectLine, choose, configure, useEditor } from '../store'
+import { pipeDistance } from '../pipelines'
+import { unpairPipe, selectCorePort, selectLine, choose, configure, useEditor } from '../store'
 import { format } from '../simulation'
 import { depotLimit, describeLimits } from '../technology'
 import { size } from '../types'
@@ -39,6 +40,7 @@ export function Inspector() {
   const b = buildings.get(selected)!
   const f = machines[b.kind], r = recipeById[b.recipe ?? '']
   const {w,h} = size(b)
+  const peer=stats.partners.get(selected)
   const source = f.role==='source'
   const core=isCore(b.kind)
   const terminals=core?sockets(selected,b):[]
@@ -145,9 +147,16 @@ export function Inspector() {
         </p>
         : <p key={i} className="text-rose-300 mb-2">{issue.kind==='missingOutput'
           ? t('noOutlet') : load>0 ? t('outletRestricted') : t('outputBlocked')} · {items[issue.item].name}</p>)}
-    {depot!==undefined&&<p>{t('depotPort')} {f.pipeDepot===2?'2 × ':''}{format(depot)} {t('unitsMin')}</p>}
+    {depot!==undefined&&<p>{t('depotPort')} {format(depot)} {t('unitsMin')}</p>}
     {f.capacity&&<p>{t('maximumSupply')} {f.capacity} {t('unitsMin')}</p>}
-    {f.pipeDepot && <p className="text-sky-300">{source?t('unlimitedDepotStock'):t('depotIntake')} {t('liquidsAndGasesLabel')}</p>}
+    {f.pipeDepot && <div className="recipe-mode">
+      {peer ? <>
+        <strong className="text-teal-300">{machines[buildings.get(peer)!.kind].name} [{peer}] · {format(pipeDistance(buildings,selected,peer))} {t('metres')}</strong>
+        <p>{format(stats.drawn[selected]??0)} / {format(f.pipeDepot*tech.pipe)} {t('unitsMin')}</p>
+        <button onClick={()=>unpairPipe(selected)}>{t('pipeUnlink')}</button>
+      </> : <strong className="text-amber-300">{t('pipeUnpaired')}</strong>}
+      <p className="text-zinc-400 mt-1">{t('pipePairHint')}</p>
+    </div>}
     {links.map((l,i)=>(port?i===portLine:l.from.id===selected||l.to.id===selected)&&
       <button key={i} onClick={()=>selectLine(l)}>{l.from.mode==='pipe'?t('pipe'):t('belt')} · {core&&l.from.id===selected?outletName(l.from):l.from.id||t('noSourceLabel')} → {core&&l.to.id===selected?outletName(l.to):l.to.id||t('deadEndLabel')} · {format(stats.flow[i])}/{format(stats.constraints[i].max)}
         {stats.constraints[i].bottleneck&&<span className="text-rose-300">{t('bottleneck')} {describeLimits(stats.constraints[i].reasons,l.from.mode)}</span>}
@@ -184,7 +193,7 @@ export function Inspector() {
           <small>{recipe.inputs.map(m=>items[m.itemId].name).join(' + ')} → {recipe.outputs.map(m=>items[m.itemId].name).join(' + ') || t('consumed')}</small>
         </button>)}
     </>}
-    {!core && <p className="text-xs text-zinc-400 mt-4">{t('rotationDisconnectsAttachedLines')} {isGridIndependent(b.kind)
+    {!core && <p className="text-xs text-zinc-400 mt-4">{f.pipeDepot?t('pipeRotate'):t('rotationDisconnectsAttachedLines')} {isGridIndependent(b.kind)
       ? t('noPowerOrPylonRequired') : <>{t('aPylonCovers')} 12×12 {t('cellsToTheBuildingCenter')}</>}</p>}
   </aside>
 }

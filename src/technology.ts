@@ -1,7 +1,7 @@
 import { t } from './i18n'
 import type { Link } from './network'
 import type { Building } from './types'
-import { isCore, machines } from './data/database'
+import { isCore } from './data/database'
 
 export const stageNames = {
   get I(){return t('stageI')},
@@ -38,8 +38,6 @@ export function validTechnology(saved:unknown):saved is Technology {
 
 // The solver applies this limit once per connected socket.
 export function depotLimit(kind:string,tech:Technology) {
-  const f=machines[kind]
-  if(f.pipeDepot) return f.role==='source'?tech.depotOut:tech.depotIn
   if(kind==='source'||kind==='unloader_1') return tech.depotOut
   if(kind==='sink'||kind==='loader_1') return tech.depotIn
 }
