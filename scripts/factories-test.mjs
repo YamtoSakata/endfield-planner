@@ -12,7 +12,7 @@ export async function testFactories(server) {
   const factory=new Map([
     ['0,0',unit('source','item_iron_ore')],['0,3',unit('furnance_1')],
     ['0,7',unit('grinder_1')],['0,11',unit('sink')],
-    ['4,5',unit('pylon')],['5,0',unit('pac')]
+    ['-4,5',unit('pylon')],['5,0',unit('pac')]
   ])
   const port=(id,out,mode,n)=>ports(id,factory.get(id),mode).filter(p=>p.mode===mode && p.out===out)[n]
   const edge=(from,to,mode='belt',n=0)=>({from:port(from,true,mode,0),to:port(to,false,mode,n),cells:[]})
@@ -83,8 +83,14 @@ export async function testFactories(server) {
     assert.equal(autoRecipes(migrated.active.buildings,[]).get('0,3').recipe,'furnance_iron_nugget_1')
     assert.equal(values.get('aic.blueprint.v1'),legacy)
     const valid=JSON.parse(values.get(key))
-    assert.equal(valid.schemaVersion,6)
+    assert.equal(valid.schemaVersion,7)
     const data={activeId:migrated.active.id,factories:migrated.factories}
+    const v6=JSON.stringify({...valid,schemaVersion:6})
+    values.set(key,v6)
+    const previous=openLibrary()
+    assert.equal(previous.save({activeId:previous.active.id,factories:previous.factories}),'')
+    assert.equal(values.get(key+'.v6'),v6)
+    assert.equal(JSON.parse(values.get(key)).schemaVersion,7)
     for(const broken of ['{',JSON.stringify({...valid,schemaVersion:999}),JSON.stringify({...valid,factories:[...valid.factories,null]})]) {
       values.set(key,broken)
       const protectedStore=openLibrary()
@@ -110,7 +116,7 @@ export async function testFactories(server) {
     for(const y of [0,5]) {
       const from='0,'+y, to='7,'+y
       const old={...valid.factories[0],buildings:[
-        [from,unit('pipe_inlet_dual','item_gas_inert')],[to,unit('pipe_outlet_dual')],['4,10',unit('pylon')]
+        [from,unit('pipe_inlet_dual','item_gas_inert')],[to,unit('pipe_outlet_dual')],['4,6',unit('pylon')]
       ],links:[y,y+2].map(row=>({
         from:{id:from,x:2,y:row,side:0,mode:'pipe',out:true},
         to:{id:to,x:7,y:row,side:2,mode:'pipe',out:false},

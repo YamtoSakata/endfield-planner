@@ -1,3 +1,5 @@
+import { language } from '../i18n'
+import { gasName } from '../data/database'
 import { t, onLanguageChange } from '../i18n'
 import { isBeltDepot, isCore, items, machines, recipeById } from '../data/database'
 import { laneKey, outletName, type Link, type Port } from '../network'
@@ -99,7 +101,7 @@ function removable(buildings:Map<string,Building>, links:Link[], tech:Technology
       if(stats.loads[id]>=1-EPS || stats.nodeIssues[id]?.some(v=>v.kind==='missingOutput')) continue
       removed.add(id)
       const trial=simulate(new Map([...buildings].filter(([key])=>!removed.has(key))),
-        links.filter(l=>!removed.has(l.from.id)&&!removed.has(l.to.id)),tech,stats.plot)
+        links.filter(l=>!removed.has(l.from.id)&&!removed.has(l.to.id)),tech,stats.plot,stats.rules)
       const after=netProducts(trial)
       if(!trial.approximate && trial.power<=EPS && Object.entries(baseline).every(([k,v])=>v<=EPS||(after[k]??0)>=v-EPS))
         spare.push(id)
@@ -134,6 +136,7 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
   const forecast=stats.project()
   const plan=forecast.approximate ? stats : forecast
   const projected:Rates={}, actual=netProducts(stats), disposed:Rates={}, disposalPlan:Rates={}
+  if(stats.eluate) projected.item_liquid_xiranite_poly=[...stats.gates].reduce((sum,i)=>sum+Math.min(120,plan.flow[i])/30,0)
   const hit=(target:string,label:string,text:string,details:Omit<Finding,'target'|'label'|'text'>={})=>{
     const issue={target,label,text,...details}
     findings.push(issue)
@@ -164,7 +167,8 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
     else if(!stats.covered.has(id)) hit(id,t('noPower'),t('placeAnElectricPylonCloserTo'),{critical:true})
     else if(halted && !isBeltDepot(b.kind) && !isDepotLink(b.kind) && f.role!=='belt' && b.kind!=='pylon')
       hit(id,t('noPower'),(t('equipmentStoppedPowerShortfallOf')+' ')+format(stats.power)+(' '+t('kwLabel')),{critical:true})
-    else if(n && !n.active) hit(id,t('gasEnvironment'),t('requiresGasEnvironment')+r.gasEnv+(' '+t('andAFullyLoadedGasDispersing')),{critical:true})
+    else if(stats.restricted.has(id)) hit(id,'АПК / AIC',language==='ru'?'Проверьте регион, исследования и лимит зданий':'Check region, research and building limits',{critical:true})
+    else if(n && !n.active && r.gasEnv) hit(id,t('gasEnvironment'),t('requiresGasEnvironment')+gasName(r.gasEnv!)+(' '+t('andAFullyLoadedGasDispersing')),{critical:true})
     else if(n && !n.maxLoad) hit(id,t('incompleteGroup'),(t('buildingsNeededWithThisRecipePer')+' ')+r.facilitiesPerRun,{action:'add',critical:true})
     else if(f.recipes.length && !r) hit(id,t('noRecipe'),t('chooseARecipeInTheBuilding'),{critical:true})
     else if(f.role==='source' && !b.resource) hit(id,t('noRawMaterial'),t('chooseAResourceToSupply'),{critical:true})
@@ -183,7 +187,7 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
     if(from.id) outgoing.get(from.id)!.push(i)
   })
   links.forEach(({from,to},i)=>{
-    const c=stats.constraints[i], item=c.item, rate=stats.flow[i], potential=plan.flow[i]
+    const c=stats.constraints[i], item=c.converted?.product??c.item, rate=stats.flow[i], potential=plan.flow[i]
     const target=edgeId(i)
     marks.set(target,{item,load:rate/c.max,findings:[]})
     const cell=outsideCell(plot,links[i])
@@ -195,6 +199,10 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
     if(!from.id) {
       hit(target,t('noSource'),to.id?t('connectTheStartOfTheLine'):t('bothEndsOfTheLineAre'),
         {critical:true,cell:from})
+      return
+    }
+    if(stats.gates.has(i)) {
+      if(item!=='item_liquid_sewage') hit(target,t('wrongInput'),items.item_liquid_sewage.name,{critical:true})
       return
     }
     if(!to.id) {
@@ -302,6 +310,10 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
       }
     }
     if(!n || mark.findings.some(v=>v.critical)) continue
+    if(recipeById[b.recipe??'']?.projector) {
+      if(!stats.loads[id]) hit(id,t('inputShortage'),language==='ru'?'Проверьте газ, ленту и перекрытие проекций.':'Check gas, feed belt and overlapping projections.',{critical:true})
+      continue
+    }
     const load=stats.loads[id]??0
     if((plan.loads[id]??0)>n.maxLoad+EPS) {
       const copies=Math.ceil(plan.loads[id]/n.maxLoad-EPS)-1
@@ -320,8 +332,8 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
     }
     for(const [item,rate] of Object.entries(n.inputs)) {
       if(stats.missingFluids.get(id)?.some(v=>v.item===item)) continue
-      const ports=ins.filter(i=>stats.constraints[i].item===item)
-      const received=stats.machineRates[id].inputs[item]
+      const ports=ins.filter(i=>(stats.constraints[i].converted?.product??stats.constraints[i].item)===item)
+      const received=stats.machineRates[id].inputs[item]??0
       if(ports.some(i=>stats.constraints[i].spare) || (ports.length && (issues.length || explained(ports)))) continue
       hit(id,t('inputShortage'),items[item].name+(' '+t('receiving')+' ')+format(received)+(t('minRequires')+' ')+
         format(rate*n.maxLoad)+t('minLabel'),{item,critical:!received,summary:format(received)+(' '+t('of')+' ')+format(rate*n.maxLoad)+(' '+t('unitsMin'))})

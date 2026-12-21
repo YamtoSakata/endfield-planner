@@ -83,6 +83,11 @@ export const recipes: Recipe[] = catalog.recipes.map(r => {
 })
 export const recipeById: Record<string,Recipe> = Object.fromEntries(recipes.map(r=>[r.id,r]))
 
+export function gasName(env:number) {
+  const gas=recipes.find(r=>r.environment===env)?.inputs[0]
+  return gas?items[gas.itemId].name:String(env)
+}
+
 const capacities:Record<string,number> = {pump_1:60, pump_2:60, gas_pump_1:20}
 export const facilities: Facility[] = catalog.facilities.map(f=>({
   ...f, iconUrl:imageUrl(f), get name(){return translations[language].facilities[f.id] || f.name || f.id}, recipes:recipes.filter(r=>r.facilityId===f.id),
@@ -128,7 +133,7 @@ for(const [id,name,n,m] of [
   ['splitter','splitter',1,3],['merger','merger',3,1],['bridge','bridge',2,2]
 ] as const) facilities.push(special(id,name,'belt',belts(n),belts(m)))
 export const machines: Record<string,Facility> = Object.fromEntries(facilities.map(f=>[f.id,f]))
-machines.pylon.footprint={width:1,depth:1}
+machines.pylon.footprint={width:4,depth:4}
 
 export function availableItems(kind:string) {
   if(machines[kind].pipeDepot) return resources.filter(i=>i.phase!=='solid')

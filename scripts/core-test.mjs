@@ -83,7 +83,7 @@ export async function testCore(server) {
       for(const l of links) {
         assert.equal(l.from.id,core())
         assert.equal(l.to.id,core())
-        assert.ok(l.cells.length && l.cells.every(p=>fits(snapshot().buildings,p,{kind:'pylon',rotation:0})))
+        assert.ok(l.cells.length && l.cells.every(p=>fits(snapshot().buildings,p,{kind:'splitter',rotation:0})))
       }
       editor.rotate()
     }
@@ -155,7 +155,7 @@ export async function testCore(server) {
   build('furnance_1',12,22)
   build('depot_port',19,22)
   build('loader_1',16,22)
-  build('pylon',15,21)
+  build('pylon',15,25)
   moveCore({x:11,y:14})
   assert.equal(core(),'11,11')
   const belt=(x,y,u,v)=>{

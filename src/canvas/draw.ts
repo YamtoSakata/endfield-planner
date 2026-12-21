@@ -1,5 +1,7 @@
+import { gateCells } from '../engine/gates'
+import { field, gasCoverage, powered } from '../engine/coverage'
 import { t } from '../i18n'
-import {isLine,junctionMode,corePortLine,outletResource,ports,radius,lineAt,linePath,planPlacement,type Link,type Port} from '../network'
+import {isLine,junctionMode,corePortLine,outletResource,ports,lineAt,linePath,planPlacement,type Link,type Port} from '../network'
 import { align, screen, screenBox } from './camera'
 import { isDepotLink } from '../depot'
 import { CELL, at, key, size, position, type Camera, type Point, type Building } from '../types'
@@ -81,23 +83,80 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
   ctx.save()
   align(ctx,cam,{x:.5,y:.5})
   ctx.scale(sizePx,sizePx)
-  function coverage(p:Point) {
-    ctx.fillStyle='#34d39911'
-    ctx.strokeStyle='#34d39988'
-    ctx.lineWidth=.04
-    ctx.beginPath()
-    ctx.arc(p.x,p.y,radius,0,Math.PI*2)
-    ctx.fill()
-    ctx.stroke()
+  const layers=state.layers
+  const accents=new Map<string,string>()
+  const traced=new Set<number>()
+  if(state.trace&&!print) {
+    // Follow inputs upstream and products downstream without crossing unrelated core ports.
+    const input=new Map<string,number[]>(),output=new Map<string,number[]>()
+    links.forEach((l,i)=>{
+      for(const [map,id] of [[input,l.to.id],[output,l.from.id]] as const) {
+        if(id && !isCore(buildings.get(id)?.kind)) {
+          const group=map.get(id)??[]
+          group.push(i)
+          map.set(id,group)
+        }
+      }
+    })
+    for(const [map,end] of [[input,'from'],[output,'to']] as const) {
+      const path=new Set<number>()
+      stats.constraints.forEach((c,i)=>{
+        if(c.item===state.trace||c.converted?.product===state.trace) path.add(i)
+      })
+      for(const i of path) {
+        traced.add(i)
+        const l=links[i]
+        for(const port of [l.from,l.to]) if(port.id) accents.set(port.id,'#ffde55')
+        const id=l[end].id
+        for(const j of map.get(id)??[]) {
+          if(buildings.get(id)?.kind!=='bridge'||links[j][end==='to'?'from':'to'].side%2===l[end].side%2) path.add(j)
+        }
+      }
+    }
   }
-  buildings.forEach((b,id)=>{
-    if(!print && b.kind==='pylon' && stats.covered.has(id)) coverage(position(id))
-  })
-  if(tool==='pylon'&&hover) coverage(hover)
+  const removing=tool==='erase'?pointed:''
+  const poles=[...buildings].filter(([id,b])=>b.kind==='pylon'&&id!==removing&&!group?.block.buildings.has(id)&&insidePlot(plot,position(id),b))
+  const proposed:Point[]=[]
+  function coverage(p:Point,b:Building,preview=false,focus=false) {
+    const gas=b.kind==='vaporizer_1'
+    if(!gas && b.kind!=='pylon') return
+    if(print || (!preview&&!focus&&!(gas?layers.gas:layers.power))) return
+    const {x,y,side}=field(p,gas)
+    const env=recipeById[b.recipe??'']?.environment
+    const color=gas?['#8ad6ff','#79e5df','#60a5fa','#d5ed65','#c391ff'][env??0]:'#34d399'
+    ctx.save()
+    ctx.fillStyle=color+(focus||preview?'29':'11')
+    ctx.strokeStyle=color+(focus||preview?'ff':'88')
+    ctx.lineWidth=(focus||preview) ? .08 : .04
+    if(preview || gas && (stats.loads[key(p)]??0)<.9999999) ctx.setLineDash([.24,.12])
+    ctx.fillRect(x,y,side,side)
+    ctx.strokeRect(x,y,side,side)
+    ctx.restore()
+    if(preview&&!gas&&insidePlot(plot,p,b)) proposed.push(p)
+    if(gas && (preview||focus)) buildings.forEach((consumer,id)=>{
+      const need=recipeById[consumer.recipe??'']?.gasEnv
+      if(!need) return
+      const hit=gasCoverage(p,id,consumer)
+      if(hit!=='none') accents.set(id,hit==='full'&&(!env||env===need)?'#4ade80':'#fb7185')
+    })
+  }
   ctx.save()
   ctx.translate(-.5,-.5)
-  buildings.forEach((b,id)=>drawForgeZones(ctx,position(id),b))
-  if(placing) drawForgeZones(ctx,hover,{kind:tool,rotation},true)
+  buildings.forEach((b,id)=>{
+    if(!insidePlot(plot,position(id),b)) return
+    if(id!==removing && !(stamp&&group?.block.buildings.has(id))) coverage(position(id),b,false,id===selected||id===pointed)
+    if(layers.forge||print) drawForgeZones(ctx,position(id),b,false,!!stats.loads[id])
+  })
+  if(placing) {
+    coverage(hover,{kind:tool,rotation},true)
+    drawForgeZones(ctx,hover,{kind:tool,rotation},true)
+  }
+  stamp?.buildings.forEach((b,id)=>coverage(position(id),b,true))
+  if(proposed.length || buildings.get(removing)?.kind==='pylon') buildings.forEach((b,id)=>{
+    if(isBeltDepot(b.kind)||isDepotLink(b.kind)||machines[b.kind].role==='belt'||b.kind==='pylon'||!insidePlot(plot,position(id),b)) return
+    const next=proposed.some(p=>powered(p,id,b))||poles.some(([pole])=>powered(position(pole),id,b))
+    if(next!==stats.covered.has(id)) accents.set(id,next?'#4ade80':'#fb7185')
+  })
   ctx.restore()
   function path(points:Point[],color:string,outline='#101214') {
     ctx.beginPath()
@@ -137,10 +196,12 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     }
   }
   links.forEach((l,i)=>{
+    if(!print&&!layers[l.from.mode]&&tool!==l.from.mode) return
     const c=stats.constraints[i]
-    const color=l.reserve?(analysis?'#ffc044':'#929ba6'):c.mixed?'#fb7185':l.from.mode==='pipe'?'#38bdf8':'#fbbf24'
+    const color=stats.gates.has(i)?'#67ead7':l.reserve?(analysis?'#ffc044':'#929ba6'):c.mixed?'#fb7185':l.from.mode==='pipe'?'#38bdf8':'#fbbf24'
     const invalid=outsideCell(plot,l)
-    const stroke=line===l && !lineCell?'white':color
+    const stroke=line===l && !lineCell?'white':state.trace && !print ? (traced.has(i)?'#ffde55':'#40464b'):
+      layers.heat && !print && !l.reserve && !c.mixed ? (c.saturated?'#ff754c':stats.flow[i]?'#34d399':'#64748b'):color
     drawLink(l,stroke,invalid?'#ff4458':c.mixed?'#be123c':c.bottleneck?'#f43f5e':undefined)
     const deleting=tool==='erase' && hover && l.cells.some(p=>p.x===hover.x&&p.y===hover.y)
     const mark=deleting?hover:line===l?lineCell:null
@@ -183,16 +244,17 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     const missing=stats.nodeIssues[id]?.some(issue=>issue.kind==='missingOutput')
     const offline=stats.depot.disconnected.has(id)
     const invalid=!insidePlot(plot,p,b) || offline || (!id && (stamp?!!error:!ghost))
-    const accent = invalid || tool==='erase' && id===pointed ? '#ff4458' : missing ? '#f87171' :
+    if(id && state.trace && !print && (b.resource===state.trace||stats.nominal[id]?.inputs[state.trace]||stats.nominal[id]?.outputs[state.trace])) accents.set(id,'#ffde55')
+    const accent = accents.get(id) ?? (stats.restricted.has(id)||invalid || tool==='erase' && id===pointed ? '#ff4458' : missing ? '#f87171' :
       stats.mixed.has(id)?'#fb7185':!id || id===selected || id===pointed ? '#ffba22' :
-      stats.backpressure.has(id)?'#fb923c':core?'#6ee7b7':isDepotLink(b.kind)?'#72d7ec':resource?.color ?? '#90979e'
+      stats.backpressure.has(id)?'#fb923c':core?'#6ee7b7':isDepotLink(b.kind)?'#72d7ec':resource?.color ?? '#90979e')
     ctx.save()
     ctx.translate(x+width/2,y+height/2)
     if (!id) ctx.globalAlpha=.7
     ctx.fillStyle=offline?'#47232b':core?'#1c3030':isDepotLink(b.kind)?'#162f39':'#25292c'
     ctx.fillRect(-width/2+2,-height/2+2,width-4,height-4)
     ctx.strokeStyle=accent
-    ctx.lineWidth=invalid?3:2
+    ctx.lineWidth=accents.has(id)?4:invalid?3:2
     ctx.strokeRect(-width/2+2,-height/2+2,width-4,height-4)
     if(core) {
       ctx.lineWidth=1
@@ -205,9 +267,11 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
 
     ctx.textAlign='center'
     ctx.textBaseline='middle'
-    if (f.role==='belt'||b.kind==='pylon') {
+    const poleImage=b.kind==='pylon'?bitmap(f.iconUrl,repaint):undefined
+    if(poleImage) drawIcon(ctx,poleImage,0,0,width*.78)
+    else if (f.role==='belt'||b.kind==='pylon') {
       if(b.mirrored) ctx.scale(-1,1)
-      ctx.font='bold '+sizePx*.65+'px sans-serif'
+      ctx.font='bold '+sizePx*(b.kind==='pylon'?1.85:.65)+'px sans-serif'
       ctx.fillText(stats.mixed.has(id)?'!':({splitter:'⑂',merger:'⋗',bridge:'╪'} as Record<string,string>)[b.kind]??'ϟ',0,0)
     }
     ctx.restore()
@@ -256,7 +320,12 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
         }
         else if (f.role==='source') ctx.fillText(format(stats.drawn[id]??0)+' / '+format(stats.sourceLimits[id]??0)+(' '+t('unitsMin')),0,font*.65,textWidth)
         else if (external) ctx.fillText((f.pipeDepot?'↑ ':'↓ ')+format(stats.drawn[id]??0)+t('min'),0,font*.65,textWidth)
-        else if (r) ctx.fillText(missing?t('noOutlet0'):f.name+' · '+format((stats.loads[id]??0)*100)+'%',0,font*.65,textWidth)
+        else if (r) {
+          const output=stats.machineRates[id]?.outputs[r.outputs[0]?.itemId]
+          const label=layers.output&&output!==undefined?format(output)+t('min'):f.name
+          const issue=stats.restricted.has(id)?'⊘ ':r.gasEnv && !stats.nominal[id]?.active?'◌ ':missing?'↗ ':stats.backpressure.has(id)?'Ⅱ ':''
+          ctx.fillText(issue+(missing?t('noOutlet0'):label+' · '+format((stats.loads[id]??0)*(r.facilitiesPerRun??1)*100)+'%'),0,font*.65,textWidth)
+        }
       }
     }
     ctx.restore()
@@ -316,6 +385,17 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     ctx.fill('evenodd')
     drawPerimeter(ctx,edge.x,edge.y,extent)
     drawExternalLinks(ctx,cam,plot)
+    for(const p of gateCells(plot,stats.rules)) {
+      ctx.save()
+      align(ctx,cam,p)
+      ctx.scale(sizePx,sizePx)
+      ctx.fillStyle='#67ead7'
+      ctx.fillRect(.1,.1,.8,.8)
+      ctx.fillStyle='#173336'
+      ctx.font='bold .65px sans-serif'
+      ctx.fillText('→',.16,.68)
+      ctx.restore()
+    }
     if(hover && isLine(tool) && !insidePlot(plot,hover)) {
       ctx.strokeStyle='#ff4458'
       const cell=screenBox(cam,hover,1,1)
@@ -435,7 +515,7 @@ export type ParticleMotion = WeakMap<Port,{item:string; time:number; distance:nu
 // Each adjacent pair of points is one cell apart, including the two ports.
 // Density (particles/cell) × speed (cells/s) = rate / 60.
 export function drawParticles(ctx:CanvasRenderingContext2D,cam:Camera,timeMs:number,motion?:ParticleMotion,repaint=()=>{}) {
-  const {links,stats}=snapshot()
+  const {links,stats,layers}=snapshot()
   const scale=CELL*cam.zoom
   ctx.clearRect(0,0,ctx.canvas.clientWidth,ctx.canvas.clientHeight)
   ctx.save()
@@ -444,7 +524,8 @@ export function drawParticles(ctx:CanvasRenderingContext2D,cam:Camera,timeMs:num
   ctx.lineWidth=.055
   ctx.strokeStyle='#101214'
   links.forEach(({from,cells,to},i)=>{
-    const {item,backedUp}=stats.constraints[i]
+    if(!layers[from.mode]||!layers.motion) return
+    const {item,backedUp,converted}=stats.constraints[i]
     const belt=from.mode==='belt'
     const rate=stats.flow[i]/60
     const last=motion?.get(from)
@@ -467,6 +548,7 @@ export function drawParticles(ctx:CanvasRenderingContext2D,cam:Camera,timeMs:num
     if(belt && !image) return
     ctx.fillStyle=belt?'#101418ed':items[item].color
     const margin=belt ? .32 : .28
+    const fraction=stats.changes[i]===undefined?1:stats.changes[i]/(stats.flow[i]||1)
     for(let d=distance;d<length-margin;d+=spacing) {
       if(d<margin) continue
       const j=Math.floor(d), t=d-j
@@ -477,7 +559,11 @@ export function drawParticles(ctx:CanvasRenderingContext2D,cam:Camera,timeMs:num
       ctx.beginPath()
       ctx.arc(x,y,belt ? .32 : .115,0,2*Math.PI)
       ctx.fill()
-      if(image) drawIcon(ctx,image,x,y,.6)
+      if(image) {
+        const serial=Math.round((d-distance)/spacing)
+        const changed=converted && d>=converted.index+1 && Math.floor((serial+1)*fraction)>Math.floor(serial*fraction)
+        drawIcon(ctx,changed?bitmap(items[converted.product].iconUrl,repaint)??image:image,x,y,.6)
+      }
       else ctx.stroke()
     }
   })

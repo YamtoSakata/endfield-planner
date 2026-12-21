@@ -1,0 +1,14 @@
+.planning-open {color:#ffd26e; padding:7px 0; font-weight:600; display:block}
+#planning {left:auto; right:var(--edge); width:min(480px,95vw); line-height:1.45}
+#planning label {display:flex; align-items:center; gap:9px; margin:9px 0}
+#planning select, #planning input[type=number] {background:#0d1013; color:white; padding:6px; border:1px solid #525358; max-width:100%}
+#planning select {width:100%}
+#planning label select {width:55%; margin-left:auto}
+#planning input[type=number] {width:82px; margin-left:auto}
+#planning b {margin-left:auto;white-space:nowrap}
+#planning b + input[type=number] {margin-left:0}
+#planning input {accent-color:#ffc34a}
+#planning details {border-left:1px solid #62666a; margin:6px 0; padding-left:10px}
+#planning summary {cursor:pointer; color:#89dcc1; padding:4px 0}
+#planning small {display:block; color:#abb5be}
+#planning p {color:#c6cbd0}

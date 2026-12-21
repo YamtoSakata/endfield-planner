@@ -29,7 +29,7 @@ export async function testExchange(server) {
   put('6,4','unloader_1',{resource:'item_iron_ore'})
   put('6,8','furnance_1',{recipe:'furnance_iron_nugget_1'})
   put('9,14','loader_1')
-  put('10,8','pylon')
+  put('2,7','pylon')
   const connect=(a,b,limit)=>{
     const from=ports(a,buildings.get(a)).find(p=>p.out && p.mode==='belt')
     const to=ports(b,buildings.get(b)).find(p=>!p.out && p.mode==='belt')

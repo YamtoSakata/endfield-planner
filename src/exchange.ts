@@ -1,4 +1,4 @@
-import { factoryName, newFactoryId, schemaVersion, validGraph, type Blueprint } from './blueprint'
+import { expandPoles, factoryName, newFactoryId, schemaVersion, validGraph, type Blueprint } from './blueprint'
 import { coreKind } from './core'
 import { isCore, machines } from './data/database'
 import { checkPlacement, occupiedCells } from './engine/collision'
@@ -82,7 +82,7 @@ export async function parseBlueprint(text:string):Promise<Blueprint> {
   const json=code.startsWith(prefix)?await decompress(code):code
   if(new Blob([json]).size>maxBytes) throw Error(t('blueprintTooLarge'))
   const data=JSON.parse(json)
-  if(data?.schemaVersion!==schemaVersion) throw Error(t('unsupportedBlueprint'))
+  if(data?.schemaVersion!==schemaVersion && data?.schemaVersion!==6) throw Error(t('unsupportedBlueprint'))
   const {name,location,plot,stage,custom,buildings,links}=data
   if(typeof name!=='string' || !name.trim() || typeof location!=='string' || !Object.hasOwn(locations,location)
     || locations[location as LocationId].size!==plot || typeof stage!=='string' || !Object.hasOwn(stageNames,stage)
@@ -91,6 +91,10 @@ export async function parseBlueprint(text:string):Promise<Blueprint> {
     || !Array.isArray(links)) throw Error()
   const map=new Map<string,Building>(buildings)
   const f:Blueprint={id:newFactoryId(),name,location:data.location,plot,stage:data.stage,custom,buildings:map,links}
+  if(data.schemaVersion===6) {
+    if(!validGraph(map,links)) throw Error()
+    expandPoles(map,links,plot)
+  }
   if(map.size!==buildings.length || !validLayout(f)) throw Error()
   return f
 }

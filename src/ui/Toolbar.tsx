@@ -1,3 +1,5 @@
+import { limits } from '../engine/region'
+import { traceItem } from '../store'
 import { t, language, setLanguage } from '../i18n'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Globe, Check, Boxes, ChartNoAxesCombined, ChevronLeft, ChevronRight, ChevronsRight, CircuitBoard,
@@ -34,7 +36,8 @@ const tools = [
 ] as const
 
 function Dock({category,setCategory}:{category:number;setCategory:(n:number)=>void}) {
-  const {tool,rotation,selected,buildings,line,lineCell,zoom,tech,group}=useEditor()
+  const {tool,rotation,selected,buildings,line,lineCell,zoom,tech,group,rules}=useEditor()
+  const blocked=rules.enabled?limits(rules).locked:undefined
   const strip=useRef<HTMLDivElement>(null)
   const [scroll,setScroll]=useState({left:false,right:false})
   useLayoutEffect(()=>{
@@ -93,7 +96,7 @@ function Dock({category,setCategory}:{category:number;setCategory:(n:number)=>vo
             const f=machines[id]
             const power=id==='pac'?tech.pac:id==='sub_pac'?tech.subPac:f.powerConsumption
             const spec=f.footprint.width+'×'+f.footprint.depth
-            return <button key={id} data-tool={id} data-kind={id} data-tier={f.tier}
+            return <button disabled={blocked?.has(id)} className="disabled:opacity-30" key={id} data-tool={id} data-kind={id} data-tier={f.tier}
               title={f.name+' · '+spec+' · '+(isCore(id)?(t('generation')+' '):'')+power+(' '+t('kw'))} aria-pressed={tool===id} onClick={()=>choose(id)}>
               <small>{spec}</small><Icon asset={f} size={66}/><span>{f.name}</span>
             </button>
@@ -113,6 +116,7 @@ export function Toolbar() {
   const sources=stats.supplies
   const offline=buildings.size-stats.covered.size
   return <>
+    {state.trace && <button className="fixed top-20 left-1/2 -translate-x-1/2 z-30 bg-zinc-900 text-amber-300 px-4 py-2" onClick={()=>traceItem('')}>{items[state.trace].name}　×</button>}
     {state.report && <Report/>}
     <header className="hud">
       <div className="brand" aria-label="AIC">
@@ -157,7 +161,8 @@ export function Toolbar() {
         </button>)}
       </div>
     </header>
-    {(stats.outside>0||stats.depot.missing||stats.depot.disconnected.size>0||state.notice||saveError||stats.power>0||offline>0) && <div className="notices" role="status">
+    {(stats.restricted.size>0||stats.outside>0||stats.depot.missing||stats.depot.disconnected.size>0||state.notice||saveError||stats.power>0||offline>0) && <div className="notices" role="status">
+      {stats.restricted.size>0&&<p>{language==='ru'?'Ограничения АПК · отключено':'AIC restrictions · disabled'} {stats.restricted.size}</p>}
       {state.notice&&<p className="core-notice">{state.notice}</p>}
       {stats.outside>0&&<p>{t('objectsOutsideTheArea')} {stats.outside} {t('seeAnalysisTab')}</p>}
       {stats.depot.missing&&<p>{t('wulingPlaceA44Depot')}</p>}

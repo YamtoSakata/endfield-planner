@@ -4,7 +4,7 @@ import { isCore, items, machines, recipeById } from './data/database'
 import { clear, isLine, outletKey, ports, route, type Link, type Port } from './network'
 import { defaultLocation, insidePlot, isPlotSize, isWuling, locationIds, locations, type LocationId, type PlotSize } from './plot'
 import { stageNames, validTechnology, type Stage, type Technology } from './technology'
-import { fits, key, position, type Building, type Point } from './types'
+import { fits, key, position, size, type Building, type Point } from './types'
 
 export type Blueprint = {
   id:string
@@ -19,7 +19,7 @@ export type Blueprint = {
 }
 
 type Library = {factories:Blueprint[]; activeId:string}
-export const schemaVersion=6
+export const schemaVersion=7
 const activeKey='aic.activeLocation'
 const storageKey=(location:LocationId)=>'aic.factories.'+location
 export function factoryName(f:Blueprint) {
@@ -151,6 +151,44 @@ function expandPipeDepots(buildings:Blueprint['buildings'],links:Link[],plot:Plo
   }
   return routed
 }
+// Older poles occupied one tile. Keep the original anchor when it fits.
+// Never remove equipment or reroute belts to make room for a larger pole.
+export function expandPoles(buildings:Map<string,Building>,links:Link[],plot:PlotSize) {
+  const poles=[...buildings].filter(([,b])=>b.kind==='pylon')
+  const occupied=new Set(links.flatMap(l=>l.cells.map(key)))
+  for(const [id,b] of buildings) {
+    if(b.kind==='pylon') continue
+    const {w,h}=size(b),p=position(id)
+    for(let i=0;i<w;i++) for(let j=0;j<h;j++) occupied.add(key({x:p.x+i,y:p.y+j}))
+  }
+  for(const [id] of poles) buildings.delete(id)
+  for(const [id,b] of poles) {
+    const origin=position(id)
+    const free=(p:Point)=>{
+      for(let i=0;i<4;i++) for(let j=0;j<4;j++) if(occupied.has(key({x:p.x+i,y:p.y+j}))) return false
+      return true
+    }
+    const bounded=insidePlot(plot,origin)&&plot
+    const x=bounded?Math.min(origin.x,bounded-4):origin.x
+    const y=bounded?Math.min(origin.y,bounded-4):origin.y
+    let dest:Point|undefined
+    for(let radius=0;!dest&&radius<=(bounded?2*bounded:80);radius++) {
+      for(let dx=-radius;dx<=radius&&!dest;dx++) {
+        const dy=radius-Math.abs(dx)
+        for(const v of [dy,-dy]) {
+          const p={x:x+dx,y:y+v}
+          if(insidePlot(bounded||0,p,b)&&free(p)) {dest=p;break}
+        }
+      }
+    }
+    if(!dest) {
+      dest={x:plot||0,y:0}
+      while(!free(dest)) dest.x+=4
+    }
+    buildings.set(key(dest),b)
+    for(let i=0;i<4;i++) for(let j=0;j<4;j++) occupied.add(key({x:dest.x+i,y:dest.y+j}))
+  }
+}
 function decode(data:Stored,version:number):Blueprint|null {
   try {
     const legacy=version===2
@@ -160,9 +198,17 @@ function decode(data:Stored,version:number):Blueprint|null {
     const location=legacy?defaultLocation(data.plot):data.location
     if(!Object.hasOwn(locations,location) || locations[location].size!==data.plot) return null
     const buildings=new Map<string,Building>(data.buildings)
+    const oldPoles=version<4?[...buildings].filter(([,b])=>b.kind==='pylon'):[]
+    for(const [id] of oldPoles) buildings.delete(id)
     const original=legacy?upgradeSockets(buildings,data.links,data.plot):data.links
     const links=version<4?expandPipeDepots(buildings,original,data.plot):original
+    for(const [id,pole] of oldPoles) {
+      let p=position(id)
+      while(buildings.has(key(p))) p={...p,x:p.x+1}
+      buildings.set(key(p),pole)
+    }
     if(buildings.size!==data.buildings.length || !validGraph(buildings,links)) return null
+    if(version<7) expandPoles(buildings,links,data.plot)
     if(isWuling(data.plot) && [...buildings.values()].filter(b=>b.kind==='depot_port').length>1) return null
     const layout=placeCore(buildings,links,data.plot)
     // A dense old plot may have no room at all. Keep its contents accessible.
@@ -192,7 +238,7 @@ type Shelf={factories:Blueprint[];active:Blueprint;saveError:string}
 
 function readFactories(data:{schemaVersion:number;factories:Stored[];activeId:string},location?:LocationId) {
   const version=data.schemaVersion
-  if(location ? version!==schemaVersion : ![2,3,4,5].includes(version)) throw Error()
+  if(location ? version!==schemaVersion && version!==6 : ![2,3,4,5].includes(version)) throw Error()
   const factories:Blueprint[]=[]
   let warning=''
   let damaged=false
@@ -301,6 +347,9 @@ export function openLibrary() {
         return shelf.saveError=t('factoriesChangedInAnotherTabEdits')
       const next=encode({factories,activeId})
       const storage=window.localStorage
+      const raw=previous.get(location)
+      if(raw && JSON.parse(raw).schemaVersion===6 && !storage.getItem(key+'.v6'))
+        storage.setItem(key+'.v6',raw)
       const oldLocation=storage.getItem(activeKey)
       storage.setItem(activeKey,location)
       try { storage.setItem(key,next) }

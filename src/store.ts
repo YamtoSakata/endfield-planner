@@ -1,3 +1,4 @@
+import { regions, loadRules, limits, type Rules } from './engine/region'
 import { t, localizeWarning, onLanguageChange } from './i18n'
 import { branchAt, cutLine, isLine, junctionMode, lineAt, outletKey, outletResource, planPlacement, portKey, ports, route, directions, type LineSettings, type Link, type Port } from './network'
 import { checkPlacement } from './engine/collision'
@@ -14,21 +15,45 @@ import { presets, validSetting, type Stage, type Technology } from './technology
 import { boxSelect, destinationBlock, placementError, selection, transform, type Block, type Selection } from './selection'
 
 const library=openLibrary()
-export function evaluateFactory({stage,custom,plot,buildings,links}:Blueprint) {
+function regionalRules(plot:number) {
+  return loadRules(plot===40||plot===70?'domain_1':'domain_2')
+}
+// Only the active design of each location draws from regional production.
+function budget(rules:Rules,location:LocationId) {
+  if(!rules.enabled) return rules
+  const caps={...rules.caps}
+  for(const region of Object.values(regions))
+    for(const id of region.raw) if(!regions[rules.domain].raw.includes(id)) caps[id]=0
+  for(const other of locationIds) {
+    if(other===location) break
+    const plot=locations[other].size
+    if(!plot||((plot===40||plot===70)!==(rules.domain==='domain_1'))) continue
+    const f=library.get(other).active
+    if(!f.links.length) continue
+    const tech=f.stage==='custom'?f.custom??presets.II:presets[f.stage]
+    const resolved=autoRecipes(f.buildings,f.links,limits(rules).recipes)
+    for(const s of simulate(resolved,f.links,tech,plot,{...rules,caps}).supplies)
+      if(s.item&&s.item in caps) caps[s.item]=Math.max(0,caps[s.item]-s.rate)
+  }
+  return {...rules,caps}
+}
+export function evaluateFactory({stage,custom,plot,buildings,links,location}:Blueprint) {
   const tech=stage==='custom'?custom??presets.II:presets[stage]
-  const resolved=autoRecipes(buildings,links)
-  return {tech,buildings:resolved,stats:simulate(resolved,links,tech,plot)}
+  const rules=regionalRules(plot)
+  if(!plot) rules.enabled=false
+  const resolved=autoRecipes(buildings,links,rules.enabled?limits(rules).recipes:undefined)
+  return {tech,rules,buildings:resolved,stats:simulate(resolved,links,tech,plot,budget(rules,location))}
 }
 function loadFactory(factory:Blueprint,factories:Blueprint[]) {
   const {id,stage,custom,plot,location,links}=factory
   return {
-    factories,activeId:id,stage,custom,plot,location,viewReset:{},
+    factories,activeId:id,stage,custom,plot,location,trace:'',viewReset:{},
     notice:'', corePort:-1, analysis:null as Analysis|null, focus:null as Finding|null, group:null as Selection|null,
     links, line:null as Link|null, lineCell:null as Point|null, start:null as Port|null, hint:'', draft:{} as LineSettings,
     ...evaluateFactory(factory), tool:'select', selected:'', rotation:0, zoom:1,
   }
 }
-let state={...loadFactory(library.active,library.factories),saveError:library.saveError,report:false}
+let state={...loadFactory(library.active,library.factories),saveError:library.saveError,report:false,layers:{power:true,gas:true,forge:true,belt:true,pipe:true,heat:false,output:true,motion:true}}
 const listeners = new Set<() => void>()
 function subscribe(fn: () => void) {
   listeners.add(fn)
@@ -36,15 +61,16 @@ function subscribe(fn: () => void) {
 }
 function update(change: Partial<typeof state>,requireSaved=false) {
   if(change.line===null) change.lineCell=null
-  if (!change.stats && (change.buildings || change.links))
-    change.buildings=autoRecipes(change.buildings??state.buildings,change.links??state.links)
+  const rules=change.rules??state.rules
+  if (!change.stats && (change.buildings || change.links || change.rules))
+    change.buildings=autoRecipes(change.buildings??state.buildings,change.links??state.links,rules.enabled?limits(rules).recipes:undefined)
   if(change.buildings && change.group?.mode==='selected') {
     const {block}=change.group
     const buildings=new Map([...block.buildings.keys()].map(id=>[id,change.buildings!.get(id)!]))
     change.group={...change.group,block:{...block,buildings}}
   }
   if (!change.stats && (change.buildings || change.links || change.tech))
-    change.stats = simulate(change.buildings??state.buildings,change.links??state.links,change.tech??state.tech,change.plot??state.plot)
+    change.stats = simulate(change.buildings??state.buildings,change.links??state.links,change.tech??state.tech,change.plot??state.plot,budget(rules,state.location))
   if (state.analysis && !change.activeId && (change.stats || change.plot!==undefined)) {
     change.analysis=analyze(change.buildings??state.buildings,change.links??state.links,change.tech??state.tech,
       change.stats??state.stats,change.plot??state.plot)
@@ -68,6 +94,18 @@ onLanguageChange(()=>{
 export const snapshot = () => state
 export const useEditor = () => useSyncExternalStore(subscribe, snapshot)
 export const toggleReport = () => update({report:!state.report})
+export function setRules(rules:Rules) {
+  try { localStorage.setItem('aic.rules.'+rules.domain,JSON.stringify(rules)) }
+  catch { notify('⚠ localStorage') }
+  update({rules})
+}
+export function toggleLayer(k:keyof typeof state.layers) {
+  update({layers:{...state.layers,[k]:!state.layers[k]}})
+}
+export function traceItem(trace:string) { update({trace,report:false}) }
+export function transportPreset() {
+  applyStage('custom',{...state.tech,belt:30,pipe:120,depotIn:30,depotOut:30})
+}
 export function switchFactory(id:string) {
   const factory=state.factories.find(f=>f.id===id)
   if(factory && id!==state.activeId) update(loadFactory(factory,state.factories))

@@ -53,7 +53,7 @@ export function Editor() {
       drawParticles(particles,cam,time,motion,paint)
       const alerts=stats.missingFluids.size>0
       if(alerts) drawFluidWarnings(particles,cam,hover,reducedMotion.matches || time%1200<600,hudBottom)
-      if(stats.flow.some(n=>n>0)) animation=requestAnimationFrame(animate)
+      if(snapshot().layers.motion && stats.flow.some(n=>n>0)) animation=requestAnimationFrame(animate)
       else if(alerts && !reducedMotion.matches) {
         // A stopped factory only needs a repaint when the warning changes.
         blink=window.setTimeout(paintOverlay,600-time%600)

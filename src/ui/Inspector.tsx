@@ -1,4 +1,6 @@
-import { t } from '../i18n'
+import { limits } from '../engine/region'
+import { gasName } from '../data/database'
+import { language, t } from '../i18n'
 import { Icon } from './Icon'
 import { useState } from 'react'
 import { DropletOff, Lock, WandSparkles, X } from 'lucide-react'
@@ -10,7 +12,7 @@ import { selectCorePort, selectLine, choose, configure, useEditor } from '../sto
 import { format } from '../simulation'
 import { depotLimit, describeLimits } from '../technology'
 import { size } from '../types'
-import { corePortLine, junctionMode, outletKey, outletName, outletResource, ports as sockets, radius } from '../network'
+import { corePortLine, junctionMode, outletKey, outletName, outletResource, ports as sockets } from '../network'
 
 function ports(p:Ports) {
   const count = (k:keyof Ports) => p[k].reduce((n,b)=>n+b.ports,0)
@@ -20,11 +22,11 @@ function Item({id}:{id:string}) {
   const i = items[id]
   return <span className="inline-flex items-center gap-2"><Icon asset={i}/>{i.name}</span>
 }
-function Flows({title,flows,load}:{title:string; flows:Flow[]; load:number}) {
+function Flows({title,flows,load,actual}:{title:string; flows:Flow[]; load:number;actual?:Record<string,number>}) {
   return <section>
     <h3>{title} {t('perCycleActualMaxPerMinute')}</h3>
     {flows.map((f,index)=><div key={index} className="flex justify-between gap-2">
-      <Item id={f.itemId}/><b className="whitespace-nowrap">{format(f.amount)} / {format(f.perMinute*load)} / {format(f.perMinute)}</b>
+      <Item id={f.itemId}/><b className="whitespace-nowrap">{format(f.amount)} / {format(actual?(actual[f.itemId]??0):f.perMinute*load)} / {format(f.perMinute)}</b>
     </div>)}
     {!flows.length && '—'}
   </section>
@@ -32,7 +34,8 @@ function Flows({title,flows,load}:{title:string; flows:Flow[]; load:number}) {
 
 export function Inspector() {
   const [query,search] = useState('')
-  const {buildings,selected,stats,links,tech,corePort} = useEditor()
+  const {buildings,selected,stats,links,tech,corePort,rules} = useEditor()
+  const excluded=rules.enabled?limits(rules).recipes:undefined
   const b = buildings.get(selected)!
   const f = machines[b.kind], r = recipeById[b.recipe ?? '']
   const {w,h} = size(b)
@@ -49,17 +52,18 @@ export function Inspector() {
   const junction=f.role==='belt'
   const supplied=new Set<string>()
   links.forEach((l,i)=>{
-    const item=stats.constraints[i].item
+    const item=stats.constraints[i].converted?.product??stats.constraints[i].item
     if(l.to.id===selected && item) supplied.add(item)
   })
-  const compatible=compatibleRecipes(b.kind,supplied)
-  const waiting=r && [...new Set([...r.inputs.map(i=>i.itemId),...(f.sustain?[f.sustain.itemId]:[])])].filter(id=>!supplied.has(id))
+  const compatible=compatibleRecipes(b.kind,supplied,excluded)
+  const rates=stats.machineRates[selected]
+  const waiting=r && [...new Set([...r.inputs.map(i=>i.itemId),...(f.sustain?[f.sustain.itemId]:[])])].filter(id=>!supplied.has(id)&&(!r.projector||!rates?.inputs[id]))
   const pinned=!!r && !b.autoRecipe
   const missing=stats.missingFluids.get(selected)
   const depot=depotLimit(b.kind,tech)
   const matches = (text:string)=>text.toLowerCase().includes(query.trim().toLowerCase())
   const options = availableItems(b.kind).filter(i=>matches(i.id+' '+i.name))
-  const recipes = f.recipes.filter(r=>matches(r.name+' '+r.id+' '+[...r.inputs,...r.outputs].map(m=>m.itemId+' '+items[m.itemId].name).join(' ')))
+  const recipes = f.recipes.filter(r=>!excluded?.has(r.id)&&matches(r.name+' '+r.id+' '+[...r.inputs,...r.outputs].map(m=>m.itemId+' '+items[m.itemId].name).join(' ')))
   return <aside className="inspector fixed right-4 w-90 max-w-[94vw] overflow-auto bg-[#191b1e] border border-white/20 shadow-xl p-4 text-sm">
     <div className="flex items-center justify-between">
       <h2 className="text-lg font-bold flex items-center gap-2"><Icon asset={f} size={36}/>{f.name}</h2>
@@ -75,8 +79,10 @@ export function Inspector() {
         : isDepotLink(b.kind) ? <>{t('joinSectionsEdgeToEdgeStarting')}</>
         : <>{t('inputs')} {ports(f.buffersIn)}<br/>{t('outputs')} {ports(f.buffersOut)}</>}
     </div>
+    {stats.restricted.has(selected)&&<p className="text-rose-300">{language==='ru'?'Заблокировано регионом, лимитом или исследованием':'Region, cap or research restriction'}</p>}
+    {r?.projector&&<p className="text-amber-300">{language==='ru'?'Проложите ленту с сырьём через проекцию и подайте газ в кузницу. Для группы совместите зоны кузниц с одинаковым рецептом.':'Run the feed belt through the projection and supply gas. Overlap projections with the same recipe for grouped runs.'}</p>}
     {stats.depot.disconnected.has(selected) && <p className="text-rose-300">{t('depotDisconnected')}</p>}
-    {!stats.covered.has(selected) && <p className="text-rose-300">{t('noPowerPlaceAPylonWithin')} {radius} {t('cellsOfTheBuildingCenter')}</p>}
+    {!stats.covered.has(selected) && <p className="text-rose-300">{t('noPowerPlaceAPylonWithin')} 12×12 {t('cellsOfTheBuildingCenter')}</p>}
     {inlet && <div className="recipe-mode">
       <strong className="text-emerald-300">{t('toDepot')} {outletName(port)} · {format(stats.flow[portLine]??0)} / {format(tech.depotIn)} {t('unitsMin')}</strong>
       <div>{resource?<Item id={resource}/>:portLine<0?t('connectABeltToTheGreen'):t('noResourceOnTheBelt')}</div>
@@ -149,14 +155,14 @@ export function Inspector() {
     {r && <>
       <h3>{r.name}</h3>
       <h3>{t('cycle')} {r.craftingTime} {t('sLabel')} {format(r.cyclesPerMinute)} {t('cyclesMin')}</h3>
-      {t('load')} {format(load*100)}%
-      {r.gasEnv && <p>{t('requiresGasEnvironment')}{r.gasEnv}</p>}
-      {r.environment && <p>{t('gasEnvironmentLabel')}{r.environment}</p>}
+      {t('load')} {format(load*(r.facilitiesPerRun??1)*100)}%
+      {r.gasEnv && <p>{t('requiresGasEnvironment')}{gasName(r.gasEnv)}</p>}
+      {r.environment && <p>{t('gasEnvironmentLabel')}{gasName(r.environment)} · 13×13</p>}
       {r.facilitiesPerRun && <p>{t('buildingsPerCycle')} {r.facilitiesPerRun}</p>}
       {r.powerGeneration && <p>{t('generationLabel')} {format(r.powerGeneration*load)} / {r.powerGeneration} {t('kw')}</p>}
-      <Flows title={t('input')} flows={r.inputs} load={load}/>
+      <Flows title={t('input')} flows={r.inputs} load={load} actual={r.projector?rates?.inputs:undefined}/>
       {f.sustain && <p>{t('catalyst')} <Item id={f.sustain.itemId}/> · {format(f.sustain.ratePerMinute*load)} / {f.sustain.ratePerMinute} {t('unitsMin')}</p>}
-      <Flows title={t('output')} flows={r.outputs} load={load}/>
+      <Flows title={t('output')} flows={r.outputs} load={load} actual={r.projector?rates?.outputs:undefined}/>
     </>}
     {(picker || !!f.recipes.length) && <>
       <h3>{picker?t('resource'):t('recipes')} · {picker?options.length:recipes.length}</h3>
@@ -178,6 +184,6 @@ export function Inspector() {
         </button>)}
     </>}
     {!core && <p className="text-xs text-zinc-400 mt-4">{t('rotationDisconnectsAttachedLines')} {isBeltDepot(b.kind)
-      ? t('noPowerOrPylonRequired') : <>{t('aPylonCovers')} {radius} {t('cellsToTheBuildingCenter')}</>}</p>}
+      ? t('noPowerOrPylonRequired') : <>{t('aPylonCovers')} 12×12 {t('cellsToTheBuildingCenter')}</>}</p>}
   </aside>
 }

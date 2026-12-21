@@ -62,7 +62,7 @@ export async function testLocations(server) {
   assert.ok(snapshot().stats.covered.has('20,4') && snapshot().stats.covered.has('20,7'))
   assert.deepEqual(snapshot().stats.flow,[30])
   // An unrelated furnace can lose power without stopping a depot transfer.
-  build('pylon',32,6)
+  build('pylon',29,6)
   build('furnance_1',33,6)
   assert.equal(snapshot().stats.power,5)
   assert.deepEqual(snapshot().stats.flow,[30])

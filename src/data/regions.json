@@ -1,0 +1,1150 @@
+{
+  "regions": {
+    "domain_1": {
+      "raw": [
+        "item_originium_ore",
+        "item_iron_ore",
+        "item_quartz_sand"
+      ],
+      "caps": {
+        "item_iron_ore": 1080,
+        "item_originium_ore": 560,
+        "item_quartz_sand": 240
+      }
+    },
+    "domain_2": {
+      "raw": [
+        "item_originium_ore",
+        "item_iron_ore",
+        "item_copper_ore",
+        "item_muck_feces_1",
+        "item_corp_bean_1",
+        "item_corp_cabbage_1",
+        "item_corp_canolaflower_1",
+        "item_corp_mushroom_1",
+        "item_corp_potato_1",
+        "item_corp_strawberry_1",
+        "item_corp_sugarcane_1",
+        "item_corp_tomato_1",
+        "item_corp_whitegourd_1",
+        "item_byproduct_bean_1",
+        "item_byproduct_potato_1",
+        "item_ranch_milk_1",
+        "item_ranch_milk_2",
+        "item_liquid_water",
+        "item_liquid_acid",
+        "item_gas_inert",
+        "item_gas_xiranite"
+      ],
+      "caps": {
+        "item_copper_ore": 600,
+        "item_gas_inert": 540,
+        "item_gas_xiranite": 340,
+        "item_iron_ore": 120,
+        "item_originium_ore": 600
+      }
+    }
+  },
+  "facilityBaseCaps": [
+    {
+      "facilityId": "xiranite_oven_1",
+      "domainId": "domain_2",
+      "base": 1
+    }
+  ],
+  "nodes": [
+    {
+      "id": "tech_jinlong_3_liquid_purifier_1",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_acid",
+      "preNodes": [
+        "tech_jinlong_2_furnance_mode_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "liquid_purifier_1"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "liquid_purifier_copper_enr_1",
+        "liquid_purifier_xiranite_poly_1"
+      ]
+    },
+    {
+      "id": "tech_jinlong_3_mix_2",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_acid",
+      "preNodes": [
+        "tech_jinlong_1_filling_mode_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "mix_pool_2"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "pool_Ingredient_oil_1_2",
+        "pool_copper_enr_2",
+        "pool_liquid_copper_2",
+        "pool_liquid_liquid_xiranite_2",
+        "pool_liquid_plant_grass_1_2",
+        "pool_liquid_plant_grass_2_2",
+        "pool_liquid_xiranite_enr_2",
+        "pool_liquid_xiranite_poly_2",
+        "pool_ranch_fodder_1_2",
+        "pool_ranch_fodder_2_2",
+        "pool_xiranite_poly_2"
+      ]
+    },
+    {
+      "id": "tech_jinlong_3_pump_2",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_acid",
+      "preNodes": [
+        "tech_jinlong_1_pump_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "pump_2"
+      },
+      "additionalFacilities": [],
+      "recipes": []
+    },
+    {
+      "id": "tech_jinlong_3_xiranite_enr_formula",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_acid",
+      "preNodes": [
+        "tech_jinlong_2_xiranite_oven_amount_2"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "capRaise",
+        "facilityId": "xiranite_oven_1",
+        "domainId": "domain_2",
+        "delta": 4
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "xiranite_oven_xiranite_enr_powder_1"
+      ]
+    },
+    {
+      "id": "tech_jinlong_3_xiranite_oven_amount_3",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_acid",
+      "preNodes": [
+        "tech_jinlong_3_xiranite_enr_formula"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "capRaise",
+        "facilityId": "xiranite_oven_1",
+        "domainId": "domain_2",
+        "delta": 4
+      },
+      "additionalFacilities": [],
+      "recipes": []
+    },
+    {
+      "id": "tech_jinlong_4_gas_reactor_1",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_acid",
+      "preNodes": [
+        "tech_jinlong_4_vaporizer_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "gas_reactor_1"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "gas_reactor_activity_copper_poly_gas_1",
+        "gas_reactor_gas_copper_bright_clear_1",
+        "gas_reactor_gas_copper_enr2_1"
+      ]
+    },
+    {
+      "id": "tech_jinlong_4_liquid_purifier_mode_1",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_acid",
+      "preNodes": [
+        "tech_jinlong_3_liquid_purifier_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "modeUnlock",
+        "facilityId": "liquid_purifier_1",
+        "modeName": "gas"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "liquid_purifier_gas_copper_bright_clear_1",
+        "liquid_purifier_gas_copper_enr_1",
+        "liquid_purifier_gas_copper_enr_2",
+        "liquid_purifier_gas_xiranite_enr_1",
+        "liquid_purifier_gas_xiranite_enr_2"
+      ]
+    },
+    {
+      "id": "tech_jinlong_4_magic_spwaner_1_heng",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_acid",
+      "preNodes": [
+        "tech_jinlong_4_magic_balancer_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "modeUnlock",
+        "facilityId": "magic_spawner_1",
+        "modeName": "magic-heng"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "formation_magic_heng_item_copper_enr_heng_1",
+        "formation_magic_heng_item_copper_enr_heng_1_with_item_xiranite_enr_heng",
+        "formation_magic_heng_item_copper_enr_heng_2",
+        "formation_magic_heng_item_xiranite_enr_heng_1",
+        "formation_magic_heng_item_xiranite_enr_heng_2",
+        "formation_magic_heng_item_xiranite_enr_heng_2_with_item_copper_enr_heng"
+      ]
+    },
+    {
+      "id": "tech_jinlong_4_magic_spwaner_2",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_acid",
+      "preNodes": [
+        "tech_jinlong_4_magic_spwaner_1_heng"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "magic_spawner_2"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "formation_magic_heng_item_copper_enr_heng_1_magic_spawner_2",
+        "formation_magic_heng_item_copper_enr_heng_1_magic_spawner_2_and_item_copper_hui",
+        "formation_magic_heng_item_copper_enr_heng_1_magic_spawner_2_and_item_copper_ming",
+        "formation_magic_heng_item_copper_enr_heng_1_magic_spawner_2_and_item_xiranite_enr_heng",
+        "formation_magic_heng_item_copper_enr_heng_1_magic_spawner_2_and_item_xiranite_hui",
+        "formation_magic_heng_item_copper_enr_heng_1_magic_spawner_2_and_item_xiranite_ming",
+        "formation_magic_heng_item_copper_enr_heng_1_with_item_xiranite_enr_heng_magic_spawner_2_and_formation_magic_hui_item_xiranite_hui_1_with_item_copper_hui_and_formation_magic_ming_item_copper_ming_1_with_item_xiranite_ming",
+        "formation_magic_heng_item_copper_enr_heng_1_with_item_xiranite_enr_heng_magic_spawner_2_and_formation_magic_hui_item_xiranite_hui_2_with_item_copper_hui",
+        "formation_magic_heng_item_copper_enr_heng_1_with_item_xiranite_enr_heng_magic_spawner_2_and_formation_magic_ming_item_copper_ming_2_with_item_xiranite_ming",
+        "formation_magic_heng_item_xiranite_enr_heng_1_magic_spawner_2",
+        "formation_magic_heng_item_xiranite_enr_heng_1_magic_spawner_2_and_item_copper_hui",
+        "formation_magic_heng_item_xiranite_enr_heng_1_magic_spawner_2_and_item_copper_ming",
+        "formation_magic_heng_item_xiranite_enr_heng_1_magic_spawner_2_and_item_xiranite_hui",
+        "formation_magic_heng_item_xiranite_enr_heng_1_magic_spawner_2_and_item_xiranite_ming",
+        "formation_magic_hui_item_copper_hui_1_magic_spawner_2",
+        "formation_magic_hui_item_copper_hui_1_magic_spawner_2_and_formation_magic_ming_item_copper_ming_1_with_item_xiranite_ming",
+        "formation_magic_hui_item_copper_hui_1_magic_spawner_2_and_item_copper_ming",
+        "formation_magic_hui_item_copper_hui_1_magic_spawner_2_and_item_xiranite_hui",
+        "formation_magic_hui_item_copper_hui_1_magic_spawner_2_and_item_xiranite_ming",
+        "formation_magic_hui_item_copper_hui_4_magic_spawner_2_with_item_copper_enr_heng",
+        "formation_magic_hui_item_copper_hui_4_magic_spawner_2_with_item_copper_enr_heng_and_item_xiranite_enr_heng",
+        "formation_magic_hui_item_copper_hui_4_magic_spawner_2_with_item_xiranite_enr_heng",
+        "formation_magic_hui_item_xiranite_hui_1_magic_spawner_2",
+        "formation_magic_hui_item_xiranite_hui_1_magic_spawner_2_and_formation_magic_ming_item_copper_ming_1_with_item_xiranite_ming",
+        "formation_magic_hui_item_xiranite_hui_1_magic_spawner_2_and_item_copper_ming",
+        "formation_magic_hui_item_xiranite_hui_1_magic_spawner_2_and_item_xiranite_ming",
+        "formation_magic_hui_item_xiranite_hui_1_with_item_copper_hui_magic_spawner_2_and_formation_magic_ming_item_copper_ming_1_with_item_xiranite_ming",
+        "formation_magic_hui_item_xiranite_hui_4_magic_spawner_2_with_item_copper_enr_heng",
+        "formation_magic_hui_item_xiranite_hui_4_magic_spawner_2_with_item_copper_enr_heng_and_item_xiranite_enr_heng",
+        "formation_magic_hui_item_xiranite_hui_4_magic_spawner_2_with_item_xiranite_enr_heng",
+        "formation_magic_hui_item_xiranite_hui_4_with_item_copper_hui_magic_spawner_2_same_mode",
+        "formation_magic_hui_item_xiranite_hui_4_with_item_copper_hui_magic_spawner_2_with_item_copper_enr_heng",
+        "formation_magic_hui_item_xiranite_hui_4_with_item_copper_hui_magic_spawner_2_with_item_copper_enr_heng_and_item_xiranite_enr_heng",
+        "formation_magic_hui_item_xiranite_hui_4_with_item_copper_hui_magic_spawner_2_with_item_xiranite_enr_heng",
+        "formation_magic_ming_item_copper_ming_1_magic_spawner_2",
+        "formation_magic_ming_item_copper_ming_1_magic_spawner_2_and_formation_magic_hui_item_xiranite_hui_1_with_item_copper_hui",
+        "formation_magic_ming_item_copper_ming_1_magic_spawner_2_and_item_xiranite_ming",
+        "formation_magic_ming_item_copper_ming_4_magic_spawner_2_with_item_copper_enr_heng",
+        "formation_magic_ming_item_copper_ming_4_magic_spawner_2_with_item_copper_enr_heng_and_item_xiranite_enr_heng",
+        "formation_magic_ming_item_copper_ming_4_magic_spawner_2_with_item_xiranite_enr_heng",
+        "formation_magic_ming_item_copper_ming_4_with_item_xiranite_ming_magic_spawner_2_same_mode",
+        "formation_magic_ming_item_copper_ming_4_with_item_xiranite_ming_magic_spawner_2_with_item_copper_enr_heng",
+        "formation_magic_ming_item_copper_ming_4_with_item_xiranite_ming_magic_spawner_2_with_item_copper_enr_heng_and_item_xiranite_enr_heng",
+        "formation_magic_ming_item_copper_ming_4_with_item_xiranite_ming_magic_spawner_2_with_item_xiranite_enr_heng",
+        "formation_magic_ming_item_xiranite_ming_1_magic_spawner_2",
+        "formation_magic_ming_item_xiranite_ming_1_magic_spawner_2_and_formation_magic_hui_item_xiranite_hui_1_with_item_copper_hui",
+        "formation_magic_ming_item_xiranite_ming_4_magic_spawner_2_with_item_copper_enr_heng",
+        "formation_magic_ming_item_xiranite_ming_4_magic_spawner_2_with_item_copper_enr_heng_and_item_xiranite_enr_heng",
+        "formation_magic_ming_item_xiranite_ming_4_magic_spawner_2_with_item_xiranite_enr_heng",
+        "formation_magic_spawner_2_center_magic_hui_corners_magic_hui_and_magic_ming",
+        "formation_magic_spawner_2_center_magic_hui_corners_magic_ming_and_magic_ming",
+        "formation_magic_spawner_2_center_magic_hui_corners_magic_ming_magic_hui_and_magic_hui",
+        "formation_magic_spawner_2_center_magic_hui_corners_magic_ming_magic_hui_and_magic_ming",
+        "formation_magic_spawner_2_center_magic_ming_corners_magic_hui_and_magic_hui",
+        "formation_magic_spawner_2_center_magic_ming_corners_magic_hui_and_magic_ming",
+        "formation_magic_spawner_2_center_magic_ming_corners_magic_ming_magic_hui_and_magic_hui",
+        "formation_magic_spawner_2_center_magic_ming_corners_magic_ming_magic_hui_and_magic_ming",
+        "formation_magic_spawner_2_straight_chain_magic_hui",
+        "formation_magic_spawner_2_straight_chain_magic_ming",
+        "formation_magic_spawner_2_straight_chain_mixed"
+      ]
+    },
+    {
+      "id": "tech_jinlong_4_vaporizer_1",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_acid",
+      "preNodes": [
+        "tech_jinlong_4_transmuter_2"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "vaporizer_1"
+      },
+      "additionalFacilities": [],
+      "recipes": []
+    },
+    {
+      "id": "tech_jinlong_4_xiranite_oven_amount_4",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_acid",
+      "preNodes": [
+        "tech_jinlong_1_xiranite_oven_amount_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "capRaise",
+        "facilityId": "xiranite_oven_1",
+        "domainId": "domain_2",
+        "delta": 4
+      },
+      "additionalFacilities": [],
+      "recipes": []
+    },
+    {
+      "id": "tech_jinlong_2_furnance_mode_1",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_copper",
+      "preNodes": [
+        "tech_jinlong_1_planter_mode_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "modeUnlock",
+        "facilityId": "furnance_1",
+        "modeName": "liquid"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "furnance_copper_nugget_1"
+      ]
+    },
+    {
+      "id": "tech_jinlong_2_liquid_cleaner_1",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_copper",
+      "preNodes": [
+        "tech_jinlong_1_dismantler_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "liquid_cleaner_1"
+      },
+      "additionalFacilities": [],
+      "recipes": []
+    },
+    {
+      "id": "tech_jinlong_2_xiranite_oven_amount_2",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_copper",
+      "preNodes": [
+        "tech_jinlong_1_xiranite_oven_amount_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "capRaise",
+        "facilityId": "xiranite_oven_1",
+        "domainId": "domain_2",
+        "delta": 2
+      },
+      "additionalFacilities": [],
+      "recipes": []
+    },
+    {
+      "id": "tech_jinlong_4_filling_and_dismantler_mode_2",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_copper",
+      "preNodes": [
+        "tech_jinlong_4_shaper_mode_2"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "modeUnlock",
+        "facilityId": "filling_powder_mc_1",
+        "modeName": "gasliquid"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "filling_copperjar_copper_enr2_1",
+        "filling_copperjar_gas_acid_1",
+        "filling_copperjar_gas_copper_1",
+        "filling_copperjar_gas_copper_bright_clear_1",
+        "filling_copperjar_gas_copper_bright_turbid_1",
+        "filling_copperjar_gas_copper_enr_1",
+        "filling_copperjar_gas_copper_enr_heng_1",
+        "filling_copperjar_gas_inert_1",
+        "filling_copperjar_gas_water_1",
+        "filling_copperjar_gas_xiranite_1",
+        "filling_copperjar_gas_xiranite_enr_1",
+        "filling_copperjar_gas_xiranite_enr_heng_1"
+      ]
+    },
+    {
+      "id": "tech_jinlong_4_gas_pump_1",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_copper",
+      "preNodes": [
+        "tech_jinlong_1_pump_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "gas_pump_1"
+      },
+      "additionalFacilities": [],
+      "recipes": []
+    },
+    {
+      "id": "tech_jinlong_4_magic_balancer_1",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_copper",
+      "preNodes": [
+        "tech_jinlong_4_magic_spwaner_1_hui"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "magic_balancer_1"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "magic_balancer_1_copper_bright_1",
+        "magic_balancer_1_copper_enr",
+        "magic_balancer_1_xiranite_enr"
+      ]
+    },
+    {
+      "id": "tech_jinlong_4_magic_spwaner_1_hui",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_copper",
+      "preNodes": [
+        "tech_jinlong_4_wonder_supply_port_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "modeUnlock",
+        "facilityId": "magic_spawner_1",
+        "modeName": "magic-hui"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "formation_magic_hui_item_copper_hui_1",
+        "formation_magic_hui_item_copper_hui_2",
+        "formation_magic_hui_item_copper_hui_3",
+        "formation_magic_hui_item_copper_hui_3_with_item_xiranite_hui",
+        "formation_magic_hui_item_copper_hui_4",
+        "formation_magic_hui_item_xiranite_hui_1",
+        "formation_magic_hui_item_xiranite_hui_1_with_item_copper_hui",
+        "formation_magic_hui_item_xiranite_hui_2",
+        "formation_magic_hui_item_xiranite_hui_2_with_item_copper_hui",
+        "formation_magic_hui_item_xiranite_hui_3",
+        "formation_magic_hui_item_xiranite_hui_4",
+        "formation_magic_hui_item_xiranite_hui_4_with_item_copper_hui"
+      ]
+    },
+    {
+      "id": "tech_jinlong_4_shaper_mode_2",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_copper",
+      "preNodes": [
+        "tech_jinlong_1_filling_mode_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "modeUnlock",
+        "facilityId": "shaper_1",
+        "modeName": "gas"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "shaper_gas_activity_xiranite_enr_box_1",
+        "shaper_gas_copper_jar_1"
+      ]
+    },
+    {
+      "id": "tech_jinlong_4_transmuter_1",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_copper",
+      "preNodes": [
+        "tech_jinlong_1_filling_mode_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "transmuter_1"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "liquid_transmuter_1_gas_gas_acid_1",
+        "liquid_transmuter_1_gas_gas_copper_1",
+        "liquid_transmuter_1_gas_gas_copper_enr_1",
+        "liquid_transmuter_1_gas_gas_water_1",
+        "liquid_transmuter_1_gas_gas_xiranite_1",
+        "liquid_transmuter_1_gas_gas_xiranite_enr_1",
+        "liquid_transmuter_1_liquid_liquid_acid_1",
+        "liquid_transmuter_1_liquid_liquid_copper_1",
+        "liquid_transmuter_1_liquid_liquid_copper_enr_1",
+        "liquid_transmuter_1_liquid_liquid_water_1",
+        "liquid_transmuter_1_liquid_liquid_xiranite_1",
+        "liquid_transmuter_1_liquid_liquid_xiranite_enr_1"
+      ]
+    },
+    {
+      "id": "tech_jinlong_4_transmuter_2",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_copper",
+      "preNodes": [
+        "tech_jinlong_4_transmuter_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "transmuter_2"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "liquid_transmuter_2_activity_copper_poly_1",
+        "liquid_transmuter_2_activity_copper_poly_gas_1",
+        "liquid_transmuter_2_copper_bright_1",
+        "liquid_transmuter_2_copper_enr_heng_1",
+        "liquid_transmuter_2_gas_copper_bright_clear_1",
+        "liquid_transmuter_2_gas_copper_enr_heng_1",
+        "liquid_transmuter_2_gas_gas_copper_1",
+        "liquid_transmuter_2_gas_gas_copper_enr2_1",
+        "liquid_transmuter_2_gas_gas_copper_enr_1",
+        "liquid_transmuter_2_gas_gas_xiranite_1",
+        "liquid_transmuter_2_gas_gas_xiranite_enr_1",
+        "liquid_transmuter_2_gas_xiranite_enr_heng_1",
+        "liquid_transmuter_2_solid_copper_enr2_1",
+        "liquid_transmuter_2_solid_copper_enr_1",
+        "liquid_transmuter_2_solid_copper_nugget_1",
+        "liquid_transmuter_2_solid_xiranite_enr_powder_1",
+        "liquid_transmuter_2_solid_xiranite_powder_1",
+        "liquid_transmuter_2_xiranite_enr_heng_1"
+      ]
+    },
+    {
+      "id": "tech_jinlong_1_dismantler_1",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_liquid",
+      "preNodes": [],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "dismantler_1"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "dismantler_copper_acid_1",
+        "dismantler_copper_copper_1",
+        "dismantler_copper_copper_enr_1",
+        "dismantler_copper_grass_1_1",
+        "dismantler_copper_grass_2_1",
+        "dismantler_copper_sewage_1",
+        "dismantler_copper_water_1",
+        "dismantler_copper_xiranite_1",
+        "dismantler_copper_xiranite_enr_1",
+        "dismantler_copper_xiranite_lowpoly_1",
+        "dismantler_copper_xiranite_poly_1",
+        "dismantler_copperenr_acid_1",
+        "dismantler_copperenr_copper_1",
+        "dismantler_copperenr_copper_enr_1",
+        "dismantler_copperenr_grass_1_1",
+        "dismantler_copperenr_grass_2_1",
+        "dismantler_copperenr_sewage_1",
+        "dismantler_copperenr_water_1",
+        "dismantler_copperenr_xiranite_1",
+        "dismantler_copperenr_xiranite_enr_1",
+        "dismantler_copperenr_xiranite_lowpoly_1",
+        "dismantler_copperenr_xiranite_poly_1",
+        "dismantler_copperjar_gas_acid_1",
+        "dismantler_copperjar_gas_copper_1",
+        "dismantler_copperjar_gas_copper_bright_clear_1",
+        "dismantler_copperjar_gas_copper_bright_turbid_1",
+        "dismantler_copperjar_gas_copper_enr2_1",
+        "dismantler_copperjar_gas_copper_enr_1",
+        "dismantler_copperjar_gas_copper_enr_heng_1",
+        "dismantler_copperjar_gas_inert_1",
+        "dismantler_copperjar_gas_water_1",
+        "dismantler_copperjar_gas_xiranite_1",
+        "dismantler_copperjar_gas_xiranite_enr_1",
+        "dismantler_copperjar_xiranite_enr_heng_1",
+        "dismantler_glass_acid_1",
+        "dismantler_glass_copper_1",
+        "dismantler_glass_copper_enr_1",
+        "dismantler_glass_grass_1_1",
+        "dismantler_glass_grass_2_1",
+        "dismantler_glass_sewage_1",
+        "dismantler_glass_water_1",
+        "dismantler_glass_xiranite_1",
+        "dismantler_glass_xiranite_enr_1",
+        "dismantler_glass_xiranite_lowpoly_1",
+        "dismantler_glass_xiranite_poly_1",
+        "dismantler_glassenr_acid_1",
+        "dismantler_glassenr_copper_1",
+        "dismantler_glassenr_copper_enr_1",
+        "dismantler_glassenr_grass_1_1",
+        "dismantler_glassenr_grass_2_1",
+        "dismantler_glassenr_sewage_1",
+        "dismantler_glassenr_water_1",
+        "dismantler_glassenr_xiranite_1",
+        "dismantler_glassenr_xiranite_enr_1",
+        "dismantler_glassenr_xiranite_lowpoly_1",
+        "dismantler_glassenr_xiranite_poly_1",
+        "dismantler_iron_acid_1",
+        "dismantler_iron_copper_1",
+        "dismantler_iron_copper_enr_1",
+        "dismantler_iron_grass_1_1",
+        "dismantler_iron_grass_2_1",
+        "dismantler_iron_sewage_1",
+        "dismantler_iron_water_1",
+        "dismantler_iron_xiranite_1",
+        "dismantler_iron_xiranite_enr_1",
+        "dismantler_iron_xiranite_lowpoly_1",
+        "dismantler_iron_xiranite_poly_1",
+        "dismantler_ironenr_acid_1",
+        "dismantler_ironenr_copper_1",
+        "dismantler_ironenr_copper_enr_1",
+        "dismantler_ironenr_grass_1_1",
+        "dismantler_ironenr_grass_2_1",
+        "dismantler_ironenr_sewage_1",
+        "dismantler_ironenr_water_1",
+        "dismantler_ironenr_xiranite_1",
+        "dismantler_ironenr_xiranite_enr_1",
+        "dismantler_ironenr_xiranite_lowpoly_1",
+        "dismantler_ironenr_xiranite_poly_1",
+        "dismantler_xiranenr_grass_2_1"
+      ]
+    },
+    {
+      "id": "tech_jinlong_1_filling_mode_1",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_liquid",
+      "preNodes": [
+        "tech_jinlong_1_mix_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "modeUnlock",
+        "facilityId": "filling_powder_mc_1",
+        "modeName": "liquid"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "filling_bottled_copper_acid",
+        "filling_bottled_copper_copper",
+        "filling_bottled_copper_copper_enr",
+        "filling_bottled_copper_grass_1",
+        "filling_bottled_copper_grass_2",
+        "filling_bottled_copper_sewage",
+        "filling_bottled_copper_water",
+        "filling_bottled_copper_xiranite",
+        "filling_bottled_copper_xiranite_enr",
+        "filling_bottled_copper_xiranite_lowpoly",
+        "filling_bottled_copper_xiranite_poly",
+        "filling_bottled_copperenr_acid",
+        "filling_bottled_copperenr_copper",
+        "filling_bottled_copperenr_copper_enr",
+        "filling_bottled_copperenr_grass_1",
+        "filling_bottled_copperenr_grass_2",
+        "filling_bottled_copperenr_sewage",
+        "filling_bottled_copperenr_water",
+        "filling_bottled_copperenr_xiranite",
+        "filling_bottled_copperenr_xiranite_enr",
+        "filling_bottled_copperenr_xiranite_lowpoly",
+        "filling_bottled_copperenr_xiranite_poly",
+        "filling_bottled_glass_acid",
+        "filling_bottled_glass_copper",
+        "filling_bottled_glass_copper_enr",
+        "filling_bottled_glass_grass_1",
+        "filling_bottled_glass_grass_2",
+        "filling_bottled_glass_sewage",
+        "filling_bottled_glass_water",
+        "filling_bottled_glass_xiranite",
+        "filling_bottled_glass_xiranite_enr",
+        "filling_bottled_glass_xiranite_lowpoly",
+        "filling_bottled_glass_xiranite_poly",
+        "filling_bottled_glassenr_acid",
+        "filling_bottled_glassenr_copper",
+        "filling_bottled_glassenr_copper_enr",
+        "filling_bottled_glassenr_grass_1",
+        "filling_bottled_glassenr_grass_2",
+        "filling_bottled_glassenr_sewage",
+        "filling_bottled_glassenr_water",
+        "filling_bottled_glassenr_xiranite",
+        "filling_bottled_glassenr_xiranite_enr",
+        "filling_bottled_glassenr_xiranite_lowpoly",
+        "filling_bottled_glassenr_xiranite_poly",
+        "filling_bottled_iron_acid",
+        "filling_bottled_iron_copper",
+        "filling_bottled_iron_copper_enr",
+        "filling_bottled_iron_grass_1",
+        "filling_bottled_iron_grass_2",
+        "filling_bottled_iron_sewage",
+        "filling_bottled_iron_water",
+        "filling_bottled_iron_xiranite",
+        "filling_bottled_iron_xiranite_enr",
+        "filling_bottled_iron_xiranite_lowpoly",
+        "filling_bottled_iron_xiranite_poly",
+        "filling_bottled_ironenr_acid",
+        "filling_bottled_ironenr_copper",
+        "filling_bottled_ironenr_copper_enr",
+        "filling_bottled_ironenr_grass_1",
+        "filling_bottled_ironenr_grass_2",
+        "filling_bottled_ironenr_sewage",
+        "filling_bottled_ironenr_water",
+        "filling_bottled_ironenr_xiranite",
+        "filling_bottled_ironenr_xiranite_enr",
+        "filling_bottled_ironenr_xiranite_lowpoly",
+        "filling_bottled_ironenr_xiranite_poly",
+        "filling_bottled_xiranenr_grass_2"
+      ]
+    },
+    {
+      "id": "tech_jinlong_1_mix_1",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_liquid",
+      "preNodes": [],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "mix_pool_1"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "pool_Ingredient_oil_1",
+        "pool_copper_enr_1",
+        "pool_liquid_copper_1",
+        "pool_liquid_liquid_xiranite_1",
+        "pool_liquid_plant_grass_1_1",
+        "pool_liquid_plant_grass_2_1",
+        "pool_liquid_xiranite_enr_1",
+        "pool_liquid_xiranite_poly_1",
+        "pool_ranch_fodder_1",
+        "pool_ranch_fodder_2",
+        "pool_xiranite_poly_1"
+      ]
+    },
+    {
+      "id": "tech_jinlong_1_planter_mode_1",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_liquid",
+      "preNodes": [
+        "tech_jinlong_1_mix_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "modeUnlock",
+        "facilityId": "planter_1",
+        "modeName": "liquid"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "planter_plant_grass_1_1",
+        "planter_plant_grass_2_1"
+      ]
+    },
+    {
+      "id": "tech_jinlong_1_pump_1",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_liquid",
+      "preNodes": [],
+      "alreadyUnlocked": true,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "pump_1"
+      },
+      "additionalFacilities": [],
+      "recipes": []
+    },
+    {
+      "id": "tech_jinlong_1_xiranite_oven_1",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_liquid",
+      "preNodes": [],
+      "alreadyUnlocked": true,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "xiranite_oven_1"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "xiranite_oven_muck_xiranite_1",
+        "xiranite_oven_xiranite_powder_1",
+        "xiranite_oven_xiranite_powder_2"
+      ]
+    },
+    {
+      "id": "tech_jinlong_1_xiranite_oven_amount_1",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_liquid",
+      "preNodes": [
+        "tech_jinlong_1_xiranite_oven_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "capRaise",
+        "facilityId": "xiranite_oven_1",
+        "domainId": "domain_2",
+        "delta": 1
+      },
+      "additionalFacilities": [],
+      "recipes": []
+    },
+    {
+      "id": "tech_jinlong_4_magic_spwaner_1_ming",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_liquid",
+      "preNodes": [],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "magic_spawner_1"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "formation_magic_ming_item_copper_ming_1",
+        "formation_magic_ming_item_copper_ming_1_with_item_xiranite_ming",
+        "formation_magic_ming_item_copper_ming_2",
+        "formation_magic_ming_item_copper_ming_2_with_item_xiranite_ming",
+        "formation_magic_ming_item_copper_ming_3",
+        "formation_magic_ming_item_copper_ming_3_with_item_xiranite_ming",
+        "formation_magic_ming_item_copper_ming_4",
+        "formation_magic_ming_item_copper_ming_4_with_item_xiranite_ming",
+        "formation_magic_ming_item_xiranite_ming_1",
+        "formation_magic_ming_item_xiranite_ming_2",
+        "formation_magic_ming_item_xiranite_ming_3",
+        "formation_magic_ming_item_xiranite_ming_4"
+      ]
+    },
+    {
+      "id": "tech_jinlong_4_wonder_supply_port_1",
+      "groupId": "tech_group_jinlong",
+      "layerId": "tech_group_jinlong_liquid",
+      "preNodes": [
+        "tech_jinlong_4_magic_spwaner_1_ming"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "wonder_supply_port_1"
+      },
+      "additionalFacilities": [],
+      "recipes": []
+    },
+    {
+      "id": "tech_tundra_3_thickener_1",
+      "groupId": "tech_group_tundra",
+      "layerId": "tech_group_tundra_iron",
+      "preNodes": [
+        "tech_tundra_2_plant_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "thickener_1"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "thickener_carbon_enr_powder_1",
+        "thickener_crystal_enr_powder_1",
+        "thickener_iron_enr_powder_1",
+        "thickener_originium_enr_powder_1",
+        "thickener_plant_moss_enr_powder_1_1",
+        "thickener_plant_moss_enr_powder_2_1",
+        "thickener_quartz_enr_powder_1"
+      ]
+    },
+    {
+      "id": "tech_tundra_1_cmpt_1",
+      "groupId": "tech_group_tundra",
+      "layerId": "tech_group_tundra_originium",
+      "preNodes": [
+        "tech_tundra_1_grinder_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "component_mc_1"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "component_activity_copper_poly_cmpt",
+        "component_activity_xiranite_cmpt_1",
+        "component_activity_xiranite_enr_cmpt_1",
+        "component_copper_bright_cmpt_1",
+        "component_copper_cmpt_1",
+        "component_copper_enr2_cmpt_1",
+        "component_copper_enr_cmpt_1",
+        "component_copper_hui_cmpt_1",
+        "component_copper_ming_cmpt_1",
+        "component_glass_cmpt_1",
+        "component_glass_enr_cmpt_1",
+        "component_iron_cmpt_1",
+        "component_iron_enr_cmpt_1"
+      ]
+    },
+    {
+      "id": "tech_tundra_1_furnance_1",
+      "groupId": "tech_group_tundra",
+      "layerId": "tech_group_tundra_originium",
+      "preNodes": [],
+      "alreadyUnlocked": true,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "furnance_1"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "furnance_activity_xiranite_enr_nugget_1",
+        "furnance_activity_xiranite_nugget_1",
+        "furnance_carbon_enr_1",
+        "furnance_carbon_enr_powder_1",
+        "furnance_carbon_enr_powder_2",
+        "furnance_carbon_material_1",
+        "furnance_carbon_material_2",
+        "furnance_carbon_material_3",
+        "furnance_carbon_material_4",
+        "furnance_carbon_material_5",
+        "furnance_carbon_material_6",
+        "furnance_carbon_powder_1",
+        "furnance_carbon_powder_2",
+        "furnance_carbon_powder_3",
+        "furnance_carbon_powder_4",
+        "furnance_carbon_powder_5",
+        "furnance_crystal_enr_1",
+        "furnance_crystal_enr_powder_1",
+        "furnance_crystal_powder_1",
+        "furnance_crystal_shell_1",
+        "furnance_crystal_shell_2",
+        "furnance_iron_enr_1",
+        "furnance_iron_nugget_1",
+        "furnance_iron_nugget_2",
+        "furnance_quartz_enr_1",
+        "furnance_quartz_glass_1",
+        "furnance_quartz_glass_2"
+      ]
+    },
+    {
+      "id": "tech_tundra_1_grinder_1",
+      "groupId": "tech_group_tundra",
+      "layerId": "tech_group_tundra_originium",
+      "preNodes": [],
+      "alreadyUnlocked": true,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "grinder_1"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "grinder_Ingredient_flour_1",
+        "grinder_Ingredient_paprika_1",
+        "grinder_Ingredient_starch_1",
+        "grinder_Ingredient_sugar_1",
+        "grinder_byproduct_bean_moss_1",
+        "grinder_byproduct_potato_moss_1",
+        "grinder_carbon_powder_1",
+        "grinder_copper_powder_1",
+        "grinder_crystal_powder_1",
+        "grinder_iron_powder_1",
+        "grinder_originium_powder_1",
+        "grinder_plant_bbflower_powder_1_1",
+        "grinder_plant_grass_powder_1_1",
+        "grinder_plant_grass_powder_2_1",
+        "grinder_plant_moss_powder_1_1",
+        "grinder_plant_moss_powder_2_1",
+        "grinder_plant_moss_powder_3_1",
+        "grinder_quartz_powder_1"
+      ]
+    },
+    {
+      "id": "tech_tundra_1_shaper_1",
+      "groupId": "tech_group_tundra",
+      "layerId": "tech_group_tundra_originium",
+      "preNodes": [
+        "tech_tundra_1_furnance_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "shaper_1"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "shaper_activity_xiranite_bottle_1",
+        "shaper_activity_xiranite_box_1",
+        "shaper_activity_xiranite_enr_bottle_1",
+        "shaper_copper_bottle_1",
+        "shaper_copper_enr_bottle_1",
+        "shaper_glass_bottle_1",
+        "shaper_glass_enr_bottle_1",
+        "shaper_iron_bottle_1",
+        "shaper_iron_enr_bottle_1"
+      ]
+    },
+    {
+      "id": "tech_tundra_1_winder_1",
+      "groupId": "tech_group_tundra",
+      "layerId": "tech_group_tundra_originium",
+      "preNodes": [
+        "tech_tundra_1_furnance_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "winder_1"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "winder_equip_script_1",
+        "winder_equip_script_2",
+        "winder_equip_script_3",
+        "winder_equip_script_4",
+        "winder_equip_script_4_1",
+        "winder_equip_script_4_2",
+        "winder_equip_script_4_3"
+      ]
+    },
+    {
+      "id": "tech_tundra_2_asm_1",
+      "groupId": "tech_group_tundra",
+      "layerId": "tech_group_tundra_quartz",
+      "preNodes": [
+        "tech_tundra_1_cmpt_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "tools_assebling_mc_1"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "tools_proc_activity_copper_poly_tool_1",
+        "tools_proc_activity_xiranite_copper_tool_1",
+        "tools_proc_activity_xiranite_enr_hulu_1",
+        "tools_proc_activity_xiranite_enr_lung",
+        "tools_proc_activity_xiranite_enr_tool_1",
+        "tools_proc_activity_xiranite_hulu_1",
+        "tools_proc_activity_xiranite_lung",
+        "tools_proc_battery_1_1",
+        "tools_proc_battery_2_1",
+        "tools_proc_battery_3_1",
+        "tools_proc_battery_4_1",
+        "tools_proc_battery_5_1",
+        "tools_proc_battery_6_1",
+        "tools_proc_bomb_1_1",
+        "tools_proc_copper_bright_cube",
+        "tools_proc_copper_xiranite_hui",
+        "tools_proc_copper_xiranite_ming",
+        "tools_proc_filter_core_2",
+        "tools_proc_food_4_1",
+        "tools_proc_food_5_1",
+        "tools_proc_rec_hp_4_1",
+        "tools_proc_rec_hp_5_1"
+      ]
+    },
+    {
+      "id": "tech_tundra_2_field_1",
+      "groupId": "tech_group_tundra",
+      "layerId": "tech_group_tundra_quartz",
+      "preNodes": [],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "loader_1"
+      },
+      "additionalFacilities": [
+        "unloader_1"
+      ],
+      "recipes": []
+    },
+    {
+      "id": "tech_tundra_2_filling_1",
+      "groupId": "tech_group_tundra",
+      "layerId": "tech_group_tundra_quartz",
+      "preNodes": [
+        "tech_tundra_1_shaper_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "filling_powder_mc_1"
+      },
+      "additionalFacilities": [],
+      "recipes": [
+        "filling_bottled_drink_10_1",
+        "filling_bottled_drink_2_1",
+        "filling_bottled_drink_4_1",
+        "filling_bottled_drink_7_1",
+        "filling_bottled_food_1_1",
+        "filling_bottled_food_2_1",
+        "filling_bottled_food_3_1",
+        "filling_bottled_rec_hp_1_1",
+        "filling_bottled_rec_hp_2_1",
+        "filling_bottled_rec_hp_3_1"
+      ]
+    },
+    {
+      "id": "tech_tundra_2_plant_1",
+      "groupId": "tech_group_tundra",
+      "layerId": "tech_group_tundra_quartz",
+      "preNodes": [
+        "tech_tundra_2_filling_1"
+      ],
+      "alreadyUnlocked": false,
+      "action": {
+        "kind": "unlock",
+        "facilityId": "planter_1"
+      },
+      "additionalFacilities": [
+        "seedcollector_1"
+      ],
+      "recipes": [
+        "planter_plant_bbflower_1",
+        "planter_plant_moss_1_1",
+        "planter_plant_moss_2_1",
+        "planter_plant_moss_3_1",
+        "seedcollector_plant_bbflower_1",
+        "seedcollector_plant_bean_1",
+        "seedcollector_plant_cabbage_1",
+        "seedcollector_plant_canolaflower_1",
+        "seedcollector_plant_grass_1_1",
+        "seedcollector_plant_grass_2_1",
+        "seedcollector_plant_moss_1_1",
+        "seedcollector_plant_moss_2_1",
+        "seedcollector_plant_moss_3_1",
+        "seedcollector_plant_mushroom_1",
+        "seedcollector_plant_potato_1",
+        "seedcollector_plant_sp_1",
+        "seedcollector_plant_sp_2",
+        "seedcollector_plant_sp_3",
+        "seedcollector_plant_sp_4",
+        "seedcollector_plant_strawberry_1",
+        "seedcollector_plant_sugarcane_1",
+        "seedcollector_plant_tomato_1",
+        "seedcollector_plant_whitegourd_1"
+      ]
+    }
+  ]
+}

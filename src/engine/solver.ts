@@ -1,8 +1,10 @@
+import { projections } from './projections'
 import { solve, type Constraint } from 'yalps'
 import { isBeltDepot, isCore, items, machines, recipeById, type Flow, type Recipe } from '../data/database'
 import { laneKey, outletResource, type Link, type Port } from '../network'
 import { capacity, presets, type LimitKey, type Technology } from '../technology'
-import type { Building } from '../types'
+import { gasCoverage } from './coverage'
+import { position, type Building } from '../types'
 
 type Rates = Record<string, number>
 type Node = {
@@ -14,6 +16,7 @@ type Node = {
   inputs: Rates
   outputs: Rates
   maxLoad: number
+  rawCaps?:Rates
   active: boolean
 }
 type Edge = {
@@ -23,6 +26,8 @@ type Edge = {
   link: Link
   cap: ReturnType<typeof capacity>
   materials: Set<string>
+  gate?:boolean
+  converted?: ReturnType<ReturnType<typeof projections<Node>>>
   item?: string
 }
 const EPS = 1e-7
@@ -54,17 +59,22 @@ function graph(buildings: Map<string,Building>, links: Link[], tech: Technology,
     const recipe = recipeById[building.recipe ?? '']
     const inputs = totals(recipe?.inputs ?? [])
     const sustain = machines[building.kind].sustain
+    if(recipe?.projector) for(const key in inputs) if(key!==recipe.projector.fuel.itemId) delete inputs[key]
     if (recipe && sustain) add(inputs, sustain.itemId, sustain.ratePerMinute)
     if (recipe && active.has(id)) add(counts, recipe.id, 1)
     // The two axes of a bridge have independent material and balance equations.
     for (const key of building.kind === 'bridge' ? [id+'/0',id+'/1'] : [id]) {
       nodes.set(key, {id, building, incoming:[], outgoing:[], recipe, inputs,
-        outputs:totals(recipe?.outputs ?? []), maxLoad:1, active:active.has(id)})
+        outputs:recipe?.projector?{}:totals(recipe?.outputs ?? []), maxLoad:1, active:active.has(id)})
     }
   }
   for (const n of nodes.values()) {
     if (!n.recipe || !n.active) continue
     const count = counts[n.recipe.id]
+    if(n.recipe.projector) {
+      n.maxLoad=1/(n.recipe.facilitiesPerRun??1)
+      continue
+    }
     n.maxLoad = Math.floor(count / (n.recipe.facilitiesPerRun ?? 1)) / count
   }
   // Keep open edges in the results, but never connect unrelated cut ends
@@ -87,6 +97,7 @@ function graph(buildings: Map<string,Building>, links: Link[], tech: Technology,
 // Trace product types independently of numeric flow. A blocked merger must still
 // report a conflict, and an unrelated branch before the merger can keep working.
 function assignMaterials(nodes: Node[], edges: Edge[]) {
+  const project=projections(nodes)
   function downstream(start: number) {
     const seen = new Set([start])
     for (const i of seen) {
@@ -104,26 +115,33 @@ function assignMaterials(nodes: Node[], edges: Edge[]) {
       const path = downstream(i)
       const possible = products.filter(item => mode(item) === edges[i].link.from.mode)
       const wanted = possible.filter(item => [...path].some(j => edges[j].to.inputs[item]))
-      return {path, choices:wanted.length ? wanted : possible}
+      return {path, start:i, choices:wanted.length ? wanted : possible}
     })
     // Route specific consumers first, then assign distinct co-products to free ports.
     const used = new Set<string>()
-    for (const {path,choices} of outlets.sort((a,b) => a.choices.length-b.choices.length)) {
+    for (const {path,start,choices} of outlets.sort((a,b) => a.choices.length-b.choices.length)) {
       const item = choices.find(id => !used.has(id)) ?? choices[0]
       if (!item) continue
       used.add(item)
-      for (const i of path) edges[i].materials.add(item)
+      const pending=new Map([[start,item]])
+      for(const [i,input] of pending) {
+        const edge=edges[i]
+        edge.materials.add(input)
+        if(edge.link.from.mode==='belt') edge.converted=project(edge.link.cells,input,edge.to.inputs)
+        if(role(edge.to)==='belt') for(const j of edge.to.outgoing)
+          if(path.has(j)&&!pending.has(j)) pending.set(j,edge.converted?.product??input)
+      }
     }
   }
   for (const e of edges) if (e.materials.size === 1) e.item = [...e.materials][0]
 }
 
-export function compatibleRecipes(kind:string, supplied:Set<string>) {
+export function compatibleRecipes(kind:string, supplied:Set<string>,excluded?:Set<string>) {
   const {recipes,sustain}=machines[kind]
   if(!supplied.size) return []
   // Prefer complete recipes that actually use the connected inputs. A first
   // belt or pipe can also identify a recipe before its other feeds arrive.
-  const candidates=recipes.map(recipe=>{
+  const candidates=recipes.filter(r=>!excluded?.has(r.id)).map(recipe=>{
     const needed=new Set(recipe.inputs.map(f=>f.itemId))
     if(sustain) needed.add(sustain.itemId)
     const matches=[...needed].filter(item=>supplied.has(item)).length
@@ -134,7 +152,7 @@ export function compatibleRecipes(kind:string, supplied:Set<string>) {
 
 // Resolve types before solving for rates. Rebuild from pinned recipes so a
 // detached cycle cannot keep itself configured using yesterday's outputs.
-export function autoRecipes(buildings:Map<string,Building>, links:Link[]) {
+export function autoRecipes(buildings:Map<string,Building>, links:Link[],excluded?:Set<string>) {
   const result=new Map(buildings)
   const automatic:string[]=[]
   for(const [id,b] of buildings) {
@@ -153,8 +171,8 @@ export function autoRecipes(buildings:Map<string,Building>, links:Link[]) {
     for(const n of nodes) {
       const b=n.building
       if(!machines[b.kind].recipes.length || (b.recipe && !b.autoRecipe)) continue
-      const supplied=new Set(n.incoming.map(i=>edges[i].item).filter(i=>i!==undefined))
-      const recipe=compatibleRecipes(b.kind,supplied)[0]?.id
+      const supplied=new Set(n.incoming.map(i=>edges[i].converted?.product??edges[i].item).filter(i=>i!==undefined))
+      const recipe=compatibleRecipes(b.kind,supplied,excluded)[0]?.id
       if(recipe!==b.recipe) changes.set(n.id,recipe)
     }
     if(!changes.size) break
@@ -171,15 +189,16 @@ export function autoRecipes(buildings:Map<string,Building>, links:Link[]) {
 }
 
 function accepts(e: Edge) {
+  if(e.gate) return e.item==='item_liquid_sewage' && e.from.active
   return !!e.item && e.from.active && e.to.active && e.link.from.mode === e.link.to.mode &&
-    (role(e.to) === 'sink' || role(e.to) === 'belt' || !!e.to.inputs[e.item])
+    (role(e.to) === 'sink' || role(e.to) === 'belt' || !!e.to.inputs[e.converted?.product??e.item])
 }
 
 // Each material has its own balance. Unused duplicate sockets are optional,
 // but an empty group for a required product forces utilization to zero.
 function balances(n: Node, edges: Edge[]) {
   const groups = (rates: Rates, indices: number[]) => Object.entries(rates).map(([item,rate]) =>
-    ({item,rate,ports:indices.filter(i => edges[i].item === item)}))
+    ({item,rate,ports:indices.filter(i => (indices===n.incoming?edges[i].converted?.product??edges[i].item:edges[i].item) === item)}))
   return [...groups(n.inputs,n.incoming), ...groups(n.outputs,n.outgoing)]
 }
 
@@ -349,7 +368,7 @@ function optimize(nodes: Node[], edges: Edge[], plan?:Projection) {
     flow[index].travel = -1
     if (to.active && role(to) === 'sink') flow[index].delivery = 1
     if (!plan || !item) continue
-    if (to.active && role(to)==='sink') collect(deliveries,item,index)
+    if (to.active && role(to)==='sink') collect(deliveries,edges[index].converted?.product??item,index)
     if (role(from)==='source') collect(withdrawals,item,index)
   }
   if (plan) for (const [item,indices] of deliveries) {
@@ -389,7 +408,7 @@ function optimize(nodes: Node[], edges: Edge[], plan?:Projection) {
         const installed = variables['installed'+n.id] = {utilization:1/n.maxLoad}
         bound({max:n.maxLoad},[[installed,1]])
         bound({max:0},[[installed,1],[load,-1]])
-        if (n.incoming.some(i=>cyclic.has(i)) || n.recipe.powerGeneration || n.recipe.environment)
+        if (n.recipe.projector || n.incoming.some(i=>cyclic.has(i)) || n.recipe.powerGeneration || n.recipe.environment)
           bound({max:n.maxLoad},[[load,1]])
         else load.copies = -1/n.maxLoad
         if (!n.recipe.outputs.length) bound({min:plan.loads[n.id]??0},[[load,1]])
@@ -401,6 +420,40 @@ function optimize(nodes: Node[], edges: Edge[], plan?:Projection) {
       }
       if (!n.recipe.outputs.length) load.delivery = Object.values(n.inputs).reduce((a,b) => a+b,0)
     }
+  }
+  const caps=nodes.find(n=>n.rawCaps)?.rawCaps
+  if(caps) for(const [item,max] of Object.entries(caps)) {
+    const sources=edges.filter(e=>role(e.from)==='source'&&e.item===item)
+    if(sources.length) bound({max},sources.map(e=>[flow[e.index],1]))
+  }
+  // Storage accepts both converted and unconverted material on the same belt.
+  // A recipe input remains single-material, so it only takes converted flow.
+  const converted=new Map<number,Rates>()
+  for(const e of edges) if(e.converted && role(e.to)==='sink' && e.to.id) {
+    const v=variables['convert'+e.index]={conversion:1}
+    converted.set(e.index,v)
+    bound({max:0},[[v,1],[flow[e.index],-1]])
+    if(plan) bound({max:e.cap.max},[[flow[e.index],1]])
+  }
+  // A shared projection consumes fuel at each participating forge.
+  // Lanes sharing a group compete for capacity. Other groups run independently.
+  for(const n of jobs) if(n.recipe?.projector) {
+    const channels=new Map<number,[Rates,number][]>()
+    const count=n.recipe.facilitiesPerRun??1
+    for(const e of edges) {
+      const c=e.converted
+      if(!c?.participants.includes(n)) continue
+      const terms=channels.get(c.group)??[]
+      terms.push([converted.get(e.index)??flow[e.index],1/c.rate])
+      channels.set(c.group,terms)
+    }
+    const partners=new Set(edges.flatMap(e=>e.converted?.participants.includes(n)?e.converted.participants:[]))
+    const endpoint=partners.size<=count
+    for(const [group,terms] of channels) {
+      const capacity=endpoint?(n.recipe.chainEndpointLoads?.[group]??(1-(n.recipe.chainEndLoadLoss??0))):1
+      bound({max:0},[...terms,[variables['load'+n.id],-count*capacity]])
+    }
+    if(!channels.size) bound({max:0},[[variables['load'+n.id],1]])
   }
   const objectives:string[]=[]
   function balance(branches:number[],objective:string,weights?:number[]) {
@@ -432,6 +485,7 @@ function optimize(nodes: Node[], edges: Edge[], plan?:Projection) {
   }
   if (plan) objectives.push('utilization','copies','production','upgrade','travel')
   else objectives.push('delivery','travel')
+  if(converted.size) objectives.splice(-1,0,'conversion')
   let values = new Map<string,number>()
   const optima = new Map<string,number>()
   let approximate = false
@@ -455,6 +509,7 @@ function optimize(nodes: Node[], edges: Edge[], plan?:Projection) {
   }
   return {
     approximate, iterations, cyclic,
+    changes:edges.map(e=>converted.has(e.index)?Math.max(0,values.get('convert'+e.index)??0):undefined),
     flow:edges.map(e => Math.min(plan?Infinity:e.cap.max,Math.max(0,values.get('edge'+e.index) ?? 0))),
     loads:Object.fromEntries(jobs.flatMap(n => {
       const value = values.get('load'+n.id)
@@ -520,7 +575,8 @@ function diagnostics(nodes: Node[], edges: Edge[], flow: number[], loads: Rates,
         }
       }
     }
-    return {...cap,saturated:saturated[index],bottleneck,reasons,item,mixed:materials.size>1,materials:[...materials],
+    const conversion=edges[index].converted
+    return {...cap,converted:conversion && {index:conversion.index,product:conversion.product},saturated:saturated[index],bottleneck,reasons,item,mixed:materials.size>1,materials:[...materials],
       spare:extra(index),backedUp:!!item && !flow[index] && spare.has(from)}
   })
 
@@ -554,19 +610,29 @@ function diagnostics(nodes: Node[], edges: Edge[], flow: number[], loads: Rates,
 
 export function solveFactory(buildings: Map<string,Building>, links: Link[], tech: Technology = presets.II,
   active = new Set(buildings.keys()),
-  baseGeneration = 0, demand = 0) {
+  baseGeneration = 0, demand = 0, rawCaps?:Rates,gates=new Set<number>()) {
   const {nodes,edges} = graph(buildings,links,tech,active)
+  for(const i of gates) {
+    const edge=edges[i]
+    edge.gate=true
+    edge.cap.max=Math.min(120,edge.cap.max)
+    edge.to={...edge.to,active:true,incoming:[i]}
+  }
+  for(const n of nodes) n.rawCaps=rawCaps
   assignMaterials(nodes,edges)
   const jobs = nodes.filter(n => n.recipe && n.active)
-  let {flow,loads,approximate,iterations,cyclic} = optimize(nodes,edges)
+  let {flow,loads,changes,approximate,iterations,cyclic} = optimize(nodes,edges)
   // A reactor cannot run unless a matching vaporizer is running at full load.
-  const environments = new Set(jobs.filter(n => loads[n.id] >= 1-EPS).map(n => n.recipe!.environment))
-  let changed = false
-  for (const n of jobs) if (n.recipe!.gasEnv && !environments.has(n.recipe!.gasEnv)) {
-    n.active = false
-    changed = true
+  const emitters=jobs.filter(n=>n.recipe!.environment)
+  // Recheck after each shutdown, since a stopped consumer can change fuel flow.
+  for (;;) {
+    const running=emitters.filter(n=>loads[n.id]>=1-EPS)
+    const stopped=jobs.filter(n=>n.active && n.recipe!.gasEnv && !running.some(v=>
+      v.recipe!.environment===n.recipe!.gasEnv && gasCoverage(position(v.id),n.id,n.building)==='full'))
+    if(!stopped.length) break
+    for(const n of stopped) n.active=false
+    ;({flow,loads,changes,approximate,iterations,cyclic}=optimize(nodes,edges))
   }
-  if (changed) ({flow,loads,approximate,iterations,cyclic} = optimize(nodes,edges))
   const generation = jobs.reduce((sum,n) => sum + (n.recipe!.powerGeneration ?? 0)*(loads[n.id] ?? 0),baseGeneration)
   const power = demand-generation
   if (power > EPS) {
@@ -577,9 +643,11 @@ export function solveFactory(buildings: Map<string,Building>, links: Link[], tec
       return isBeltDepot(kind) || machines[kind].role==='belt'
     }))
     const backup=graph(buildings,links,tech,passive)
+    for(const n of backup.nodes) n.rawCaps=rawCaps
     assignMaterials(backup.nodes,backup.edges)
     const result=optimize(backup.nodes,backup.edges)
     flow=result.flow
+    changes=edges.map(()=>0)
     loads=result.loads
     approximate ||= result.approximate
     iterations+=result.iterations
@@ -610,17 +678,24 @@ export function solveFactory(buildings: Map<string,Building>, links: Link[], tec
         if (!pipes.some(i => flow[i] > EPS)) missing.push({item,connected:pipes.length > 0})
       }
       if (missing.length) missingFluids.set(n.id,missing)
-      nominal[n.id] = {inputs:n.inputs, outputs:n.outputs, maxLoad:n.maxLoad, active:n.active}
+      nominal[n.id] = {inputs:n.recipe.projector?totals(n.recipe.inputs):n.inputs, outputs:n.recipe.projector?totals(n.recipe.outputs):n.outputs, maxLoad:n.maxLoad, active:n.active}
       const actual = (r: Rates) => Object.fromEntries(Object.entries(r).map(([k,v]) => [k,v*(loads[n.id] ?? 0)]))
       machineRates[n.id] = {inputs:actual(n.inputs), outputs:actual(n.outputs)}
     }
   }
-  for (const {from,to,item,index} of edges) {
+  for (const {from,to,item,index,converted} of edges) {
     const rate = flow[index]
     if (!item || !rate) continue
+    const changed=converted?Math.min(rate,changes[index]??rate):0
+    if(converted) for(const n of converted.participants) {
+      const share=changed/converted.participants.length
+      add(machineRates[n.id].inputs,converted.feed,share)
+      add(machineRates[n.id].outputs,converted.product,share)
+    }
     if (role(from) === 'source') add(drawn,from.id,rate)
-    if (role(to) === 'sink') {
-      add(exports[to.id],item,rate)
+    if (role(to) === 'sink' && !gates.has(index)) {
+      if(converted&&changed>EPS) add(exports[to.id],converted.product,changed)
+      if(rate-changed>EPS) add(exports[to.id],item,rate-changed)
       if(!isCore(buildings.get(to.id)?.kind)) add(drawn,to.id,rate)
     }
   }
@@ -628,6 +703,6 @@ export function solveFactory(buildings: Map<string,Building>, links: Link[], tec
     if (power > EPS || approximate) return {flow,loads,approximate}
     return optimize(nodes,edges,{flow,loads})
   }
-  return {flow, loads, drawn, sourceLimits, supplies, exports, machineRates, nominal, missingFluids, project, generation, demand, power, approximate, iterations,
+  return {flow, changes, loads, drawn, sourceLimits, supplies, exports, machineRates, nominal, missingFluids, project, generation, demand, power, approximate, iterations,
     ...diagnostics(nodes,edges,flow,loads,cyclic)}
 }

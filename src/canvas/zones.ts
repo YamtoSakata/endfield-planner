@@ -44,25 +44,17 @@ export function drawExternalLinks(ctx:CanvasRenderingContext2D,cam:Camera,plot:P
   ctx.restore()
 }
 
-export function forgeZones(origin:Point,b:Building) {
-  const count=b.kind==='magic_spawner_2'?2:b.kind==='magic_spawner_1'?1:0
-  if(!count) return []
-  const {w,h}=size(b)
-  const gap=4 // Empty grid cells between the forge and each projected zone.
-  return Array.from({length:count},(_,i)=>{
-    const dir=directions[(b.rotation/90+(b.mirrored?2-i:i))%4]
-    return {x:origin.x+dir.x*(w+gap),y:origin.y+dir.y*(h+gap),w,h,dir}
-  })
-}
+export { forgeZones } from '../engine/projections'
+import { forgeZones } from '../engine/projections'
 
 // Grid coordinates. The second projection turns with the first one.
-export function drawForgeZones(ctx:CanvasRenderingContext2D,p:Point,b:Building,preview=false) {
+export function drawForgeZones(ctx:CanvasRenderingContext2D,p:Point,b:Building,preview=false,active=false) {
   forgeZones(p,b).forEach(({x,y,w,h,dir},i)=>{
     ctx.save()
     ctx.translate(x+w/2,y+h/2)
     ctx.rotate(Math.atan2(dir.y,dir.x))
     ctx.translate(-w/2,-h/2)
-    const color=i?'#b8a2ff':'#ffe180'
+    const color=active?'#51e69d':i?'#b8a2ff':'#ffe180'
     const light=ctx.createLinearGradient(0,0,w,0)
     light.addColorStop(0,color+(preview?'77':'55'))
     light.addColorStop(1,color+'12')

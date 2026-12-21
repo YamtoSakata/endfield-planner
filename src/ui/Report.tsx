@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDownWideNarrow, ChartNoAxesCombined, Search, X } from 'lucide-react'
 import { categories, resourceReport } from '../engine/report'
 import { format } from '../simulation'
-import { toggleReport, useEditor } from '../store'
+import { traceItem, toggleReport, useEditor } from '../store'
 import { Icon } from './Icon'
 import './report.css'
 
@@ -83,11 +83,11 @@ export function Report() {
         <span>{t('currentFigures')}</span><span>{t('theoreticalFigures')}</span>
       </div>
       {visible.map(row=><article className="report-columns" key={row.item.id}>
-        <div className="report-item"><Icon asset={row.item} size={52}/>
+        <button className="report-item text-left hover:text-amber-300" onClick={()=>traceItem(row.item.id)}><Icon asset={row.item} size={52}/>
           <div><strong>{row.item.name}</strong><small>{categories[row.category]}</small></div>
-        </div>
+        </button>
         <Balance row={row}/>
-        <div><h3>{t('currentFigures')}</h3><Rates values={row.current}/></div>
+        <div><h3>{t('currentFigures')}</h3><Rates values={row.current}/>{row.theoretical.production>0&&<small>{format(row.current.production/row.theoretical.production*100)}%</small>}</div>
         <div><h3>{t('theoreticalFigures')}</h3><Rates values={row.theoretical} deficit={row.balance<0}/></div>
       </article>)}
       {!visible.length && <div className="report-empty">{rows.length?t('noMatchesForTheseFilters'):t('assignAnInputResourceOrSelect')}</div>}

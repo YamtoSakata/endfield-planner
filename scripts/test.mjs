@@ -1,3 +1,4 @@
+import {testUpdate} from './update-test.mjs'
 import assert from 'node:assert/strict'
 import {createServer} from 'vite'
 import {testSolver} from './solver-test.mjs'
@@ -13,6 +14,7 @@ import {testExchange} from './exchange-test.mjs'
 
 const server = await createServer({server:{middlewareMode:true,hmr:false}})
 try {
+  await testUpdate(server)
   await testSolver(server)
   await testAnalysis(server)
   await testCore(server)
@@ -51,7 +53,7 @@ try {
     [200,30,30,30,30],[200,60,60,30,30],[200,120,120,60,60],[200,120,120,60,60]
   ])
   for(const preset of Object.values(presets)) assert.ok(Object.values(preset).every(Number.isFinite))
-  assert.equal(recipes.length,474)
+  assert.equal(recipes.length,475)
   for(const r of recipes) {
     for(const f of [...r.inputs,...r.outputs])
       assert.ok(Math.abs(f.perMinute*r.craftingTime-60*f.amount)<1e-8)
@@ -117,7 +119,7 @@ try {
   }
   const factory=new Map([
     ['0,0',input('item_iron_ore')],['3,5',{...unit('furnance_1'),recipe:'furnance_iron_nugget_1'}],
-    ['2,3',unit('pylon')],['6,12',unit('pac')],['3,10',unit('sink')]
+    ['2,5',unit('pylon')],['6,12',unit('pac')],['3,10',unit('sink')]
   ])
   const port=(id,side,mode='belt')=>ports(id,factory.get(id)).find(p=>p.side===side&&p.mode===mode)
   const link=(from,to,limit=60)=>({from,to,limit,tier:60,cells:[]})
@@ -138,7 +140,7 @@ try {
   const fuel=link(port('6,0',1),port('6,4',3))
   assert.equal(simulate(factory,[a,b,fuel]).generation,220)
   assert.equal(simulate(factory,[a,b,fuel],presets.I).generation,220)
-  factory.delete('2,3')
+  factory.delete('2,5')
   assert.equal(simulate(factory,[a,b,fuel]).generation,0)
   factory.clear()
   factory.set('0,0',unit('pylon'))
@@ -218,7 +220,7 @@ try {
   cell(0,0)
   editor.configure({resource:'item_iron_ore'})
   editor.choose('pylon')
-  cell(4,2)
+  cell(5,1)
   editor.choose('belt')
   editor.settings({tier:30,limit:17})
   connect(1,1)
@@ -304,7 +306,8 @@ try {
   place('source',5,0,{resource:'item_gas_inert',rotation:90})
   place('sink',9,4)
   place('sink',5,8,{rotation:90})
-  place('pylon',8,7)
+  place('pylon',0,0)
+  place('pylon',8,6)
   editor.choose('pipe')
   connect(2,5)
   connect(3,5)
@@ -325,7 +328,8 @@ try {
   // Check the actual canvas labels too. Collision avoidance must not hide
   // one of two equal loads behind a recommendation on a nearby edge.
   place('source',12,1,{resource:'item_iron_ore'})
-  place('pylon',13,8)
+  place('pylon',6,6)
+  place('pylon',18,4)
   place('splitter',13,4,{rotation:90})
   for(const x of [10,14]) {
     place('furnance_1',x,6,{recipe:'furnance_iron_nugget_1'})
@@ -379,7 +383,8 @@ try {
   editor.connect({x:6,y:5})
   assert.equal(editor.snapshot().links.length,1)
   editor.choose('pylon')
-  cell(3,0)
+  cell(4,-4)
+  place('pylon',8,3)
   editor.selectLine(editor.snapshot().links[0])
   assert.equal(state().stats.flow[0],30)
   assert.equal(state().stats.constraints[0].limits.belt,60)
@@ -429,7 +434,10 @@ try {
   editor.choose('sink')
   cell(32,0)
   editor.choose('pylon')
-  cell(27,4)
+  cell(25,7)
+  place('pylon',20,-4)
+  place('pylon',16,4)
+  place('pylon',31,4)
   editor.choose('pipe')
   editor.connect({x:22.9,y:1.5})
   editor.connect({x:26.1,y:1.5})
@@ -468,7 +476,8 @@ try {
   reset()
   place('source',0,0,{resource:'item_iron_ore'})
   place('sink',0,12)
-  place('pylon',4,6)
+  place('pylon',4,4)
+  place('pylon',4,12)
   editor.selectStage('III')
   editor.choose('belt')
   connect(1,1)
@@ -502,10 +511,10 @@ try {
     const last=sampleBelt(1200,moving)
     assert.ok(last.length>0)
     editor.customize('pac',0)
-    place('furnance_1',6,6)
+    place('furnance_1',8,6)
     assert.ok(state().stats.power>0)
     assert.deepEqual(sampleBelt(2000,moving),last)
-    editor.remove('6,6')
+    editor.remove('8,6')
     assert.deepEqual(sampleBelt(4000,moving),last)
     assert.notDeepEqual(sampleBelt(4100,moving),last)
     editor.remove('0,12')

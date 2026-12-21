@@ -12,7 +12,7 @@ export async function testAnalysis(server) {
   const pipe=(a,b,cap)=>belt(a,b,cap,'pipe')
   const tech={...presets.IV,depotIn:120,depotOut:120}
   function scan(factory,links,stage=tech) {
-    const buildings=new Map(Object.entries({'0,0':unit('pylon'),'0,-5':unit('pac'),...factory}))
+    const buildings=new Map(Object.entries({'-1,0':unit('pylon'),'0,-5':unit('pac'),...factory}))
     const stats=simulate(buildings,links,stage)
     const result=analyze(buildings,links,stage,stats)
     assert.equal(result.approximate,false)

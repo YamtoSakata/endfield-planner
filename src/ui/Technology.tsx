@@ -1,4 +1,6 @@
-import { t } from '../i18n'
+import { Planning } from './Planning'
+import { toggleLayer, transportPreset } from '../store'
+import { language, t } from '../i18n'
 import { useRef, useState } from 'react'
 import { ChevronDown, SlidersHorizontal, Scan, Cpu, X } from 'lucide-react'
 import { customize, selectLocation, selectStage, settings, useEditor } from '../store'
@@ -36,7 +38,9 @@ export function LocationPicker() {
 }
 
 export function Technology() {
-  const {stage,tech,stats}=useEditor()
+  const {stage,tech,stats,layers}=useEditor()
+  const ru=language==='ru'
+  const labels=ru?['Электросеть','Газ','Проекции','Конвейеры','Трубы','Загрузка линий','Выпуск','Движение']:['Power','Gas','Projections','Belts','Pipes','Line use','Output','Motion']
   const settingsPanel=useRef<HTMLDivElement>(null)
   const saturated=stats.constraints.filter(c=>c.saturated&&c.binding.some(k=>k!=='limit'&&k!=='tier')).length
   const bottlenecks=stats.constraints.filter(c=>c.bottleneck).length
@@ -57,7 +61,7 @@ export function Technology() {
     <button className="settings-btn" aria-label={t('configureTechnology')} title={t('configureTechnology')} popoverTarget="technology"><SlidersHorizontal size={17}/></button>
     <div id="technology" ref={settingsPanel} className="hud-panel" popover="auto">
       <h3>{t('aicTechnology')}<button aria-label={t('closeSettings')} popoverTarget="technology"><X size={16}/></button></h3>
-      <p className="text-zinc-400 mb-2">{t('allBuildingsAndRecipesAreAvailable')}</p>
+      <Planning/>
       <div className="grid grid-cols-2 gap-x-3 gap-y-1">
         {(Object.keys(fields) as (keyof typeof fields)[]).map(k=>
           <label key={k} className="flex items-center justify-between gap-1">{fields[k]}
@@ -65,6 +69,13 @@ export function Technology() {
           </label>)}
       </div>
     <p className="text-zinc-400">{t('depotInputLabel')} {tech.depotIn} {t('outputLabel')} {tech.depotOut} {t('unitsMinPerPort')}</p>
+    <button className="my-2 text-amber-300" onClick={transportPreset}>{ru?'Транспорт Endfield Calc · ленты 30, трубы 120':'Endfield Calc · belts 30, pipes 120'}</button>
+    <h3>{ru?'Слои карты':'Map layers'}</h3>
+    <div className="grid grid-cols-2 gap-1">
+      {(Object.keys(layers) as (keyof typeof layers)[]).map((k,i)=><label key={k} className="flex items-center gap-2">
+        <input type="checkbox" className="accent-amber-400" checked={layers[k]} onChange={()=>toggleLayer(k)}/>{labels[i]}
+      </label>)}
+    </div>
     {stats.approximate&&<p className="text-rose-300">{t('flowCalculationDidNotConvergeShowing')}</p>}
     {!!saturated&&<p className="text-amber-300">{t('linesAtStageLimit')} {saturated}</p>}
     {!!bottlenecks&&<p className="text-rose-300">{t('capacityBottlenecks')} {bottlenecks}</p>}

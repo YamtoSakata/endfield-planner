@@ -22,7 +22,7 @@ export function cutLine(line:Link,cell:Point):Link[] {
   if(after.length) parts.push({...line,cells:after,from:open(after[0],true)})
   return parts
 }
-export const radius = 10
+
 export const isLine = (tool:string):tool is Mode => tool==='belt'||tool==='pipe'
 export function corePortLine(links:Link[],port:Port) {
   return links.findIndex(l=>{

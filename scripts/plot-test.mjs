@@ -35,6 +35,8 @@ export async function testPlot(server) {
     build('source',0,n-1)
     assert.equal(snapshot().buildings.size,1)
     build('pylon',n-1,n-1)
+    assert.equal(snapshot().buildings.size,1)
+    build('pylon',n-4,n-4)
     build('furnance_1',4,n-3)
     assert.equal(snapshot().buildings.size,3)
     if(n===70) {
@@ -97,7 +99,7 @@ export async function testPlot(server) {
   const wall=new Map([['1,0',{kind:'source',rotation:0}]])
   const from=ports('1,0',wall.get('1,0')).find(p=>p.mode==='belt')
   const end={...from,id:'',out:false,x:6,y:3}
-  for(let y=0;y<32;y++) wall.set('4,'+y,{kind:'pylon',rotation:0})
+  for(let y=0;y<32;y++) wall.set('4,'+y,{kind:'splitter',rotation:0})
   assert.ok(route(wall,[],from,end).some(p=>p.y<0))
   assert.equal(route(wall,[],from,end,32),null)
   wall.delete('4,28')

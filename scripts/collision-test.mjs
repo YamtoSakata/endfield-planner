@@ -41,7 +41,7 @@ export async function testCollision(server) {
   assert.ok(!can({...depot,links:[line(['1,5','1,6'])]},'0,4','unloader_1'))
 
   for(const mode of ['belt','pipe']) {
-    const map=layout({'0,0':unit('splitter'),'6,0':unit('merger'),'2,0':unit('pylon')},
+    const map=layout({'0,0':unit('splitter'),'6,0':unit('merger'),'2,0':unit('splitter')},
       [line(['4,-1','4,0','4,1'],mode)])
     const from=ports('0,0',map.buildings.get('0,0'),mode)[0]
     const to=ports('6,0',map.buildings.get('6,0'),mode)[2]

@@ -23,3 +23,6 @@ temp/
 .cache/
 .DS_Store
 Thumbs.db
+
+# Local reference material
+/raw_data/check/

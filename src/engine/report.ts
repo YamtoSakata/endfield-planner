@@ -24,6 +24,10 @@ export function resourceReport(buildings:Map<string,Building>, stats:ReturnType<
     row.current[field]+=actual
     row.theoretical[field]+=max
   }
+  if(stats.gates.size) {
+    add('item_liquid_sewage','usage',stats.sewage,stats.gates.size*120)
+    if(stats.rules?.gates===4) add('item_liquid_xiranite_poly','production',stats.eluate,stats.gates.size*4)
+  }
   // Installed capacity assumes full power and complete multi-building runs.
   const counts=new Map<string,number>()
   for(const {recipe} of buildings.values()) if(recipe) counts.set(recipe,(counts.get(recipe)??0)+1)
@@ -36,7 +40,7 @@ export function resourceReport(buildings:Map<string,Building>, stats:ReturnType<
       for(const [item,rate] of Object.entries(stats.nominal[id][side])) {
         if(side==='inputs') consumed.add(item)
         else produced.add(item)
-        add(item,side==='inputs'?'usage':'production',stats.machineRates[id][side][item],rate*load)
+        add(item,side==='inputs'?'usage':'production',stats.machineRates[id][side][item]??0,rate*load)
       }
     }
   }

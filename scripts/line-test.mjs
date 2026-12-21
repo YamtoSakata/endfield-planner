@@ -28,7 +28,7 @@ export async function testLines(server) {
   for(const mode of ['belt','pipe']) {
     editor.createFactory()
     const pipe=mode==='pipe'
-    build('pylon',15,15)
+    build('pylon',14,13)
     build('source',10,10)
     click({x:10,y:10})
     editor.configure({resource:pipe?'item_liquid_water':'item_iron_ore'})
@@ -76,7 +76,8 @@ export async function testLines(server) {
   for(const mode of ['belt','pipe']) {
     editor.createFactory()
     const pipe=mode==='pipe'
-    build('pylon',14,14)
+    build('pylon',6,6)
+    build('pylon',pipe?19:13,pipe?13:19)
     build('source',10,10)
     click({x:10,y:10})
     editor.configure({resource:pipe?'item_liquid_water':'item_iron_ore'})
@@ -146,7 +147,9 @@ export async function testLines(server) {
   build('source',10,10)
   click({x:10,y:10})
   editor.configure({resource:'item_iron_ore'})
-  build('pylon',15,12)
+  build('pylon',6,6)
+  build('pylon',13,21)
+  build('pylon',13,8)
   join('belt',{x:11,y:11},{x:11,y:15})
   join('belt',{x:11,y:15},{x:16,y:15})
   join('belt',{x:11,y:15},{x:11,y:18})

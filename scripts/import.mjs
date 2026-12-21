@@ -16,6 +16,13 @@ function load(path) {
   return url
 }
 const {items, facilities, recipes, powerFuels, rawMaterialSources} = await import(load('index'))
+const {aicNodes, recipesByTech,facilityBaseCaps}=await import(load('aic-plans'))
+const {rawAvailabilityByDomain,defaultRawCapsByDomain}=await import(load('index'))
+const regions=Object.fromEntries([...rawAvailabilityByDomain].map(([id,raw])=>[id,{
+  raw:[...raw],caps:Object.fromEntries(defaultRawCapsByDomain.get(id)??[])
+}]))
+fs.writeFileSync('src/data/regions.json',JSON.stringify({regions,facilityBaseCaps,
+  nodes:aicNodes.map(n=>({...n,recipes:recipesByTech.get(n.id)??[]}))},null,2)+'\n')
 const {itemIconColors} = await import(load('item-colors'))
 const {facilitySustainDrains, vaporizerEnvs} = await import(load('gas-sustain'))
 function localize(kind, rows) {
@@ -32,7 +39,9 @@ function localize(kind, rows) {
 const data = {
   items: items.map(i => ({...i, ...itemIconColors[i.id], ...rawMaterialSources.get(i.id)})),
   facilities: facilities.map(f => ({...f, sustain:facilitySustainDrains.get(f.id)})),
-  recipes: [...recipes, ...powerFuels.map(f=>({...f.recipe,powerGeneration:f.powerGeneration})),
+  recipes: [...recipes,
+    {id:'burn_item_originium_ore',facilityId:'power_station_1',craftingTime:8,powerGeneration:50,
+      inputs:[{itemId:'item_originium_ore',amount:1}],outputs:[]}, ...powerFuels.map(f=>({...f.recipe,powerGeneration:f.powerGeneration})),
     ...Array.from(vaporizerEnvs, ([environment, v])=>({...v.recipe, environment}))],
 }
 localize('item',data.items)
