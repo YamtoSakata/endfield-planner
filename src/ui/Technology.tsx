@@ -10,9 +10,9 @@ import { format } from '../simulation'
 import { isLine } from '../network'
 import { items } from '../data/database'
 
-function NumberField({value,allowZero=false,onEdit}:{value:number;allowZero?:boolean;onEdit:(n:number)=>void}) {
+function NumberField({value,max,allowZero=false,onEdit}:{value:number;max?:number;allowZero?:boolean;onEdit:(n:number)=>void}) {
   const [text,setText]=useState<string>()
-  return <input type="number" step="any" min={allowZero?0:0.001} value={text??value}
+  return <input type="number" step="any" min={allowZero?0:0.001} max={max} value={text??value}
     className="w-16 border border-white/15 bg-black/40 px-1.5 py-1 text-right tabular-nums text-white"
     onChange={e=>{
       setText(e.target.value)
@@ -86,12 +86,13 @@ export function Technology() {
 }
 
 export function LinePanel() {
-  const {tool,line,lineCell,hint,start,links,stats,draft,tech}=useEditor()
+  const {tool,line,lineCell,hint,start,links,stats,draft,tech,stage}=useEditor()
   const mode=line?.from.mode??tool
   if(!isLine(mode)) return null
   const i=line?links.indexOf(line):-1
   const {tier,limit}=line??draft
   const cap=tech[mode]
+  const fixedBelt=mode==='belt' && stage!=='custom'
   const constraint=stats.constraints[i]
   return <section className="line-panel fixed right-4 bg-zinc-900 p-3 border border-white/20 text-xs">
     {line && <p className="mb-2 text-amber-300">{lineCell?t('deleteRemoveCell'):t('entireBranchSelectedDeleteOrRight')}</p>}
@@ -108,10 +109,11 @@ export function LinePanel() {
       onChange={e=>settings({tier:e.target.value==='auto'?undefined:+e.target.value as 30|60|120,limit})}>
       <option value="auto">{t('auto')} {cap}</option>
       <option value="30">I · 30</option>
-      <option value="60">II · 60</option>
-      <option value="120">{t('iiiWuling120')}</option>
+      <option value="60" disabled={fixedBelt}>II · 60</option>
+      <option value="120" disabled={fixedBelt}>{t('iiiWuling120')}</option>
     </select></label>
-    <label>　{t('limit')} <NumberField key={mode+i} value={limit??Math.min(tier??cap,cap)} onEdit={v=>settings({tier,limit:v})}/> {t('lineUnits')}</label>
+    <label>　{t('limit')} <NumberField key={mode+i} max={fixedBelt?cap:undefined}
+      value={fixedBelt?Math.min(limit??cap,cap):limit??Math.min(tier??cap,cap)} onEdit={v=>settings({tier,limit:v})}/> {t('lineUnits')}</label>
     <div className="mt-2 flex items-center justify-between gap-3 text-zinc-400">
       {tier===undefined&&limit===undefined?t('preset'):t('manualSettings')}
       <button className="min-w-0 h-auto px-2 py-1 text-amber-400" disabled={tier===undefined&&limit===undefined}

@@ -4,7 +4,7 @@ import { language, t } from '../i18n'
 import { Icon } from './Icon'
 import { useState } from 'react'
 import { DropletOff, Lock, WandSparkles, X } from 'lucide-react'
-import { fluidDetail, fluidWarning } from '../engine/analysis'
+import { fluidDetail, fluidWarning, projectionHint } from '../engine/analysis'
 import { compatibleRecipes } from '../engine/solver'
 import { isDepotLink } from '../depot'
 import { availableItems, isGridIndependent, isCore, items, machines, recipeById, type Ports, type Flow } from '../data/database'
@@ -62,6 +62,7 @@ export function Inspector() {
   const waiting=r && [...new Set([...r.inputs.map(i=>i.itemId),...(f.sustain?[f.sustain.itemId]:[])])].filter(id=>!supplied.has(id)&&(!r.projector||!rates?.inputs[id]))
   const pinned=!!r && !b.autoRecipe
   const missing=stats.missingFluids.get(selected)
+  const projection=stats.projectionIssues.get(selected)
   const depot=depotLimit(b.kind,tech)
   const matches = (text:string)=>text.toLowerCase().includes(query.trim().toLowerCase())
   const options = availableItems(b.kind).filter(i=>matches(i.id+' '+i.name))
@@ -83,7 +84,11 @@ export function Inspector() {
         : <>{t('inputs')} {ports(f.buffersIn)}<br/>{t('outputs')} {ports(f.buffersOut)}</>}
     </div>
     {stats.restricted.has(selected)&&<p className="text-rose-300">{language==='ru'?'Заблокировано регионом, лимитом или исследованием':'Region, cap or research restriction'}</p>}
-    {r?.projector&&<p className="text-amber-300">{language==='ru'?'Проложите ленту с сырьём через проекцию и подайте газ в кузницу. Для группы совместите зоны кузниц с одинаковым рецептом.':'Run the feed belt through the projection and supply gas. Overlap projections with the same recipe for grouped runs.'}</p>}
+    {r?.projector && projection && <div className="text-amber-300">
+      {supplied.has(r.projector.fuel.itemId) && <p className="text-teal-300">{t('forgeFuelConnected')}</p>}
+      <p>{projectionHint(r,projection)}</p>
+    </div>}
+    {r?.projector && !projection && !load && stats.nominal[selected]?.active && <p className="text-amber-300">{t('forgeStoppedHint')}</p>}
     {stats.depot.disconnected.has(selected) && <p className="text-rose-300">{t('depotDisconnected')}</p>}
     {!stats.covered.has(selected) && <p className="text-rose-300">{t('noPowerPlaceAPylonWithin')} 12×12 {t('cellsOfTheBuildingCenter')}</p>}
     {inlet && <div className="recipe-mode">
@@ -135,7 +140,7 @@ export function Inspector() {
       {pinned && !compatible.includes(r) && <p className="text-orange-300">{t('checkTheInputMix')}</p>}
     </div>}
     {missing && <div role="status" className="mb-3 border-l-2 border-sky-400 bg-black/25 p-2 text-xs">
-      <strong className="flex items-center gap-2 text-rose-300"><DropletOff size={16} className="text-sky-400"/>{fluidWarning}</strong>
+      <strong className="flex items-center gap-2 text-rose-300"><DropletOff size={16} className="text-sky-400"/>{fluidWarning(missing.every(input=>input.connected))}</strong>
       {missing.map(input=><p className="mt-1" key={input.item}>{fluidDetail(input)}</p>)}
     </div>}
     {stats.mixed.has(selected)&&<p className="text-rose-300 mb-2">{t('mixedResourcesConnectASingleResource')}</p>}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 export async function testSolver(server) {
   const {solveFactory}=await server.ssrLoadModule('/src/engine/solver.ts')
   const {presets}=await server.ssrLoadModule('/src/technology.ts')
-  const tech={...presets.IV,depotIn:120,depotOut:60}
+  const tech={...presets.IV,belt:120,depotIn:120,depotOut:60}
   const unit=(kind,recipe)=>({kind,rotation:0,recipe})
   const source=(resource,kind='source')=>({...unit(kind),resource})
   const sink=unit('sink'), split=unit('splitter'), merge=unit('merger')
@@ -69,13 +69,16 @@ export async function testSolver(server) {
   const delivery=[line('grass','carbon'),line('carbon','out')]
   const early=run(depotChain,delivery,presets.II)
   assert.deepEqual(early.flow,[15,30])
-  assert.deepEqual(early.constraints[1].reasons,['depotIn'])
-  assert.deepEqual(early.nodeIssues.carbon[0].limits,['depotIn'])
-  assert.deepEqual(early.nodeIssues.grass[0].limits,['depotIn'])
+  assert.deepEqual(early.constraints[1].reasons,['belt','depotIn'])
+  assert.deepEqual(early.nodeIssues.carbon[0].limits,['belt','depotIn'])
+  assert.deepEqual(early.nodeIssues.grass[0].limits,['belt','depotIn'])
   const upgraded=run(depotChain,delivery,presets.III)
-  assert.deepEqual(upgraded.flow,[30,60])
-  assert.deepEqual(upgraded.constraints[1].reasons,[])
-  assert.ok(!upgraded.backpressure.has('carbon'))
+  assert.deepEqual(upgraded.flow,[15,30])
+  assert.deepEqual(upgraded.constraints[1].reasons,['belt'])
+  const custom=run(depotChain,delivery,{...presets.III,belt:60})
+  assert.deepEqual(custom.flow,[30,60])
+  assert.deepEqual(custom.constraints[1].reasons,[])
+  assert.ok(!custom.backpressure.has('carbon'))
   const lowFeed=run(depotChain,delivery,{...tech,depotOut:11})
   assert.deepEqual(lowFeed.flow,[11,22])
   assert.deepEqual(lowFeed.constraints[0].reasons,['depotOut'])

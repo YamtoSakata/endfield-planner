@@ -28,7 +28,7 @@ type Edge = {
   cap: ReturnType<typeof capacity>
   materials: Set<string>
   gate?:boolean
-  converted?: ReturnType<ReturnType<typeof projections<Node>>>
+  converted?: ReturnType<ReturnType<typeof projections<Node>>['project']>
   item?: string
 }
 const EPS = 1e-7
@@ -107,7 +107,7 @@ function graph(buildings: Map<string,Building>, links: Link[], tech: Technology,
 // Trace product types independently of numeric flow. A blocked merger must still
 // report a conflict, and an unrelated branch before the merger can keep working.
 function assignMaterials(nodes: Node[], edges: Edge[]) {
-  const project=projections(nodes)
+  const {project,issues}=projections(nodes)
   function downstream(start: number) {
     const seen = new Set([start])
     for (const i of seen) {
@@ -143,7 +143,11 @@ function assignMaterials(nodes: Node[], edges: Edge[]) {
       }
     }
   }
-  for (const e of edges) if (e.materials.size === 1) e.item = [...e.materials][0]
+  for (const e of edges) if (e.materials.size === 1) {
+    e.item = [...e.materials][0]
+    if(e.converted && e.to.id) for(const n of e.converted.participants) issues.delete(n.id)
+  }
+  return issues
 }
 
 export function compatibleRecipes(kind:string, supplied:Set<string>,excluded?:Set<string>) {
@@ -629,7 +633,7 @@ export function solveFactory(buildings: Map<string,Building>, links: Link[], tec
     edge.to={...edge.to,active:true,incoming:[i]}
   }
   for(const n of nodes) n.rawCaps=rawCaps
-  assignMaterials(nodes,edges)
+  const projectionIssues=assignMaterials(nodes,edges)
   const jobs = nodes.filter(n => n.recipe && n.active)
   let {flow,loads,changes,approximate,iterations,cyclic} = optimize(nodes,edges)
   // A reactor cannot run unless a matching vaporizer is running at full load.
@@ -682,6 +686,9 @@ export function solveFactory(buildings: Map<string,Building>, links: Link[], tec
       for (const item of Object.keys(n.inputs)) {
         if (mode(item) !== 'pipe') continue
         const pipes = n.incoming.filter(i => edges[i].link.to.mode === 'pipe' && edges[i].item === item)
+        // A forge cannot demand fuel until a feed belt crosses its projection.
+        // Still report an absent pipe or a different gas while it waits.
+        if (pipes.length && projectionIssues.has(n.id)) continue
         if (!pipes.some(i => flow[i] > EPS)) missing.push({item,connected:pipes.length > 0})
       }
       if (missing.length) missingFluids.set(n.id,missing)
@@ -712,6 +719,6 @@ export function solveFactory(buildings: Map<string,Building>, links: Link[], tec
     if (power > EPS || approximate) return {flow,loads,approximate}
     return optimize(nodes,edges,{flow,loads})
   }
-  return {flow, changes, loads, drawn, sourceLimits, supplies, exports, machineRates, nominal, missingFluids, project, generation, demand, power, approximate, iterations, partners,
+  return {flow, changes, loads, drawn, sourceLimits, supplies, exports, machineRates, nominal, missingFluids, projectionIssues, project, generation, demand, power, approximate, iterations, partners,
     ...diagnostics(nodes,edges,flow,loads,cyclic)}
 }

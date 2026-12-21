@@ -1,4 +1,5 @@
 import { gateCells } from '../engine/gates'
+import { projectionLabel } from '../engine/analysis'
 import { field, gasCoverage, powered } from '../engine/coverage'
 import { t } from '../i18n'
 import {isLine,junctionMode,corePortLine,outletResource,ports,lineAt,linePath,planPlacement,forEachLayer,type Link,type Port} from '../network'
@@ -358,7 +359,8 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
         else if (external) ctx.fillText((f.role==='outlet'?'↑ ':'↓ ')+format(stats.drawn[id]??0)+t('min'),0,font*.65,textWidth)
         else if (r) {
           const output=stats.machineRates[id]?.outputs[r.outputs[0]?.itemId]
-          const label=layers.output&&output!==undefined?format(output)+t('min'):f.name
+          const projection=stats.projectionIssues.get(id)
+          const label=projection?projectionLabel(projection):layers.output&&output!==undefined?format(output)+t('min'):f.name
           const issue=stats.restricted.has(id)?'⊘ ':r.gasEnv && !stats.nominal[id]?.active?'◌ ':missing?'↗ ':stats.backpressure.has(id)?'Ⅱ ':''
           ctx.fillText(issue+(missing?t('noOutlet0'):label+' · '+format((stats.loads[id]??0)*(r.facilitiesPerRun??1)*100)+'%'),0,font*.65,textWidth)
         }

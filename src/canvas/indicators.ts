@@ -71,7 +71,7 @@ export function drawFluidWarnings(ctx:CanvasRenderingContext2D,cam:Camera,hover:
   ctx.save()
   ctx.textBaseline='middle'
   ctx.textAlign='left'
-  for(const id of stats.missingFluids.keys()) {
+  for(const [id,missing] of stats.missingFluids) {
     const p=position(id), {w,h}=size(buildings.get(id)!)
     const box=screenBox(cam,p,w,h)
     const x=box.x+box.width/2
@@ -95,7 +95,8 @@ export function drawFluidWarnings(ctx:CanvasRenderingContext2D,cam:Camera,hover:
     if(compact) continue
     ctx.font='bold '+(wide?12:11)+'px sans-serif'
     ctx.fillStyle='#f8fafc'
-    if(wide) ctx.fillText(fluidWarning,left+30,y,width-36)
+    const connected=missing.every(input=>input.connected)
+    if(wide || connected) ctx.fillText(fluidWarning(connected),left+30,y,width-36)
     else {
       ctx.fillText(t('noWaterGas'),left+29,y-6,width-34)
       ctx.fillText(t('connection'),left+29,y+7,width-34)

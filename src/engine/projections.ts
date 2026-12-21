@@ -14,19 +14,28 @@ export function forgeZones(origin:Point,b:Building) {
 }
 
 type Forge={id:string; building:Building; recipe?:Recipe; active:boolean}
+export type ProjectionIssue='overlap'|'belt'
 export function projections<T extends Forge>(nodes:T[]) {
   const tiles=new Map<string,{node:T;zone:number}[]>()
+  const issues=new Map<string,ProjectionIssue>()
   for(const n of nodes) if(n.active && n.recipe?.projector) {
+    const count=n.recipe.facilitiesPerRun??1
+    issues.set(n.id,count>1?'overlap':'belt')
     for(const [zone,z] of forgeZones(position(n.id),n.building).entries()) {
       for(let x=z.x;x<z.x+z.w;x++) for(let y=z.y;y<z.y+z.h;y++) {
         const key=x+','+y
         const list=tiles.get(key)??[]
         list.push({node:n,zone})
         tiles.set(key,list)
+        // A shared tile is enough, even if the projections only partly overlap.
+        if(count>1 && list.length>=count) {
+          const peers=list.filter(entry=>entry.node.recipe===n.recipe)
+          if(peers.length>=count) for(const {node} of peers) issues.set(node.id,'belt')
+        }
       }
     }
   }
-  return (cells:Point[],item:string,wanted:Record<string,number>)=>{
+  function project(cells:Point[],item:string,wanted:Record<string,number>) {
     for(const [index,p] of cells.entries()) {
       const group=tiles.get(p.x+','+p.y)
       if(!group) continue
@@ -44,4 +53,5 @@ export function projections<T extends Forge>(nodes:T[]) {
       }
     }
   }
+  return {project,issues}
 }

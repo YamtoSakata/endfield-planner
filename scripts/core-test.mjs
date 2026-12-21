@@ -173,6 +173,8 @@ export async function testCore(server) {
   configureOutlet(snapshot().links[2].from,'item_copper_ore')
   assert.deepEqual(snapshot().stats.flow,[30,30,30])
   editor.selectStage('III')
+  assert.deepEqual(snapshot().stats.flow,[30,30,30])
+  customize('belt',60)
   assert.deepEqual(snapshot().stats.flow,[30,30,60])
   customize('subPac',111)
   customize('pac',123)

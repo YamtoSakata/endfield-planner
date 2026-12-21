@@ -21,8 +21,8 @@ export type Technology = Record<keyof typeof fields,number>
 const start:Technology = {
   pac:200, subPac:200, belt:30, pipe:30, depotIn:30, depotOut:30,
 }
-const development = {...start, belt:60, pipe:60}
-const valley = {...development, belt:120, pipe:120, depotIn:60, depotOut:60}
+const development = {...start, pipe:60}
+const valley = {...development, pipe:120, depotIn:60, depotOut:60}
 export const presets = {I:start, II:development, III:valley, IV:{...valley}}
 
 export function validSetting(field:keyof Technology,value:unknown) {

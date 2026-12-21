@@ -59,7 +59,7 @@ try {
   for(const kind of ['pipe_inlet','pipe_inlet_dual','pipe_outlet','pipe_outlet_dual'])
     assert.deepEqual(availableItems(kind),[])
   assert.deepEqual(Object.values(presets).map(t=>[t.pac,t.belt,t.pipe,t.depotIn,t.depotOut]),[
-    [200,30,30,30,30],[200,60,60,30,30],[200,120,120,60,60],[200,120,120,60,60]
+    [200,30,30,30,30],[200,30,60,30,30],[200,30,120,60,60],[200,30,120,60,60]
   ])
   for(const preset of Object.values(presets)) assert.ok(Object.values(preset).every(Number.isFinite))
   assert.equal(recipes.length,473)
@@ -150,10 +150,11 @@ try {
   factory.set('0,4',unit('sink'))
   const edge=(from,d,to,e)=>link(port(from,d),port(to,e))
   const cross=[edge('-4,0',1,'1,1',2),edge('0,-4',1,'1,1',3),edge('1,1',0,'3,1',3),edge('1,1',1,'0,4',3)]
-  assert.deepEqual(simulate(factory,cross,presets.III).exports,{'3,1':{item_iron_ore:60},'0,4':{item_copper_bottle:60}})
+  assert.deepEqual(simulate(factory,cross,presets.III).exports,{'3,1':{item_iron_ore:30},'0,4':{item_copper_bottle:30}})
+  const fast={...presets.III,belt:120}
   factory.set('1,1',unit('splitter'))
   const split=[cross[0],...cross.slice(2)]
-  assert.deepEqual(simulate(factory,split,presets.III).flow,[60,30,30])
+  assert.deepEqual(simulate(factory,split,fast).flow,[60,30,30])
   assert.deepEqual(simulate(factory,split,presets.I).flow,[30,15,15])
   factory.set('1,1',unit('merger'))
   const merged=[cross[0],cross[1],{...cross[2],tier:120,limit:120}]
@@ -161,8 +162,10 @@ try {
   assert.deepEqual(conflict.flow,[0,0,0])
   assert.ok(conflict.mixed.has('1,1') && conflict.constraints[2].mixed)
   factory.set('0,-4',input('item_iron_ore'))
-  assert.deepEqual(simulate(factory,merged,{...presets.III,depotIn:120}).flow,[60,60,120])
-  assert.deepEqual(simulate(factory,merged,presets.III).flow,[30,30,60])
+  assert.deepEqual(simulate(factory,merged,{...fast,depotIn:120}).flow,[60,60,120])
+  assert.deepEqual(simulate(factory,merged,fast).flow,[30,30,60])
+  for(const preset of Object.values(presets))
+    assert.deepEqual(simulate(factory,merged,preset).flow,[15,15,30])
   factory.clear()
   factory.set('0,0',input('item_liquid_water'))
   factory.set('6,0',unit('sink'))
@@ -172,7 +175,7 @@ try {
   assert.deepEqual(simulate(factory,[pipe],presets.III).flow,[42])
   assert.deepEqual(simulate(factory,[pipe],presets.II).flow,[30])
   const autoPipe={from:pipe.from,to:pipe.to,cells:[]}
-  const highPorts={...presets.IV,depotIn:150,depotOut:130}
+  const highPorts={...presets.IV,belt:120,depotIn:150,depotOut:130}
   for(const tech of Object.values(presets)) {
     const stats=simulate(factory,[autoPipe],{...tech,depotIn:150,depotOut:130})
     assert.equal(stats.flow[0],tech.pipe)
@@ -191,7 +194,7 @@ try {
   factory.set('0,0',{...unit('unloader_1'),resource:'item_iron_ore'})
   factory.set('6,0',unit('loader_1'))
   const depot=[{from:port('0,0',1),to:port('6,0',3),cells:[]}]
-  assert.deepEqual(simulate(factory,depot,presets.III).flow,[60])
+  assert.deepEqual(simulate(factory,depot,presets.III).flow,[30])
   assert.deepEqual(simulate(factory,depot,{...highPorts,depotOut:48}).flow,[48])
   assert.deepEqual(simulate(factory,depot,{...highPorts,depotIn:27}).flow,[27])
   assert.deepEqual(simulate(factory,depot,{...highPorts,belt:95}).flow,[95])
@@ -386,15 +389,18 @@ try {
   place('pylon',8,3)
   editor.selectLine(editor.snapshot().links[0])
   assert.equal(state().stats.flow[0],30)
-  assert.equal(state().stats.constraints[0].limits.belt,60)
+  assert.equal(state().stats.constraints[0].limits.belt,30)
   editor.selectStage('III')
-  assert.equal(state().stats.constraints[0].limits.belt,120)
+  assert.equal(state().stats.constraints[0].limits.belt,30)
+  editor.customize('belt',120)
   assert.equal(state().stats.flow[0],60)
   editor.settings({limit:47})
   editor.selectStage('I')
   assert.equal(state().line.limit,47)
   assert.equal(state().stats.flow[0],30)
   editor.selectStage('III')
+  assert.equal(state().stats.flow[0],30)
+  editor.selectStage('custom')
   assert.equal(state().stats.flow[0],47)
   assert.deepEqual(state().stats.constraints[0].binding,['limit'])
   editor.settings({})
@@ -499,6 +505,7 @@ try {
       return positions
     }
     editor.selectLine(belt)
+    editor.customize('belt',60)
     for(const limit of [60,30,15]) {
       editor.settings({limit})
       const first=sampleBelt(0)

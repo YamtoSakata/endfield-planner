@@ -7,7 +7,7 @@ export async function testPipelines(server) {
   const {placementError}=await server.ssrLoadModule('/src/selection.ts')
   const {simulate}=await server.ssrLoadModule('/src/simulation.ts')
   const {presets}=await server.ssrLoadModule('/src/technology.ts')
-  const {ports}=await server.ssrLoadModule('/src/network.ts')
+  const {ports,route}=await server.ssrLoadModule('/src/network.ts')
   const {autoRecipes}=await server.ssrLoadModule('/src/engine/solver.ts')
   const {analyze}=await server.ssrLoadModule('/src/engine/analysis.ts')
   const {resourceReport}=await server.ssrLoadModule('/src/engine/report.ts')
@@ -114,5 +114,51 @@ export async function testPipelines(server) {
     assert.equal(autoRecipes(buildings,pipes).get('90,0').recipe,undefined)
     assert.deepEqual(simulate(buildings,pipes).flow,pipes.map(()=>0))
   }
+  // An external extractor feeds a rotated forge across the plot boundary.
+  const recipe='formation_magic_heng_item_copper_enr_heng_1'
+  const pump={kind:'gas_pump_1',rotation:270,resource:'item_gas_xiranite'}
+  const forge={kind:'magic_spawner_1',rotation:270,recipe}
+  const pole={kind:'pylon',rotation:0}
+  const buildings=new Map([
+    ['38,84',pump],['33,85',pole],['38,80',{kind:'pipe_inlet',rotation:270,pipePair:'gas'}],
+    ['33,53',{kind:'pipe_outlet',rotation:270,pipePair:'gas'}],['32,47',forge],['27,47',pole]
+  ])
+  const links=[]
+  function connect(a,b,y) {
+    const from=ports(a,buildings.get(a)).find(p=>p.out && (y===undefined || p.y===y && p.side===0))
+    const to=ports(b,buildings.get(b)).find(p=>!p.out && (y===undefined || p.y===y && p.side===2))
+    const cells=route(buildings,links,from,to,80)
+    assert.ok(cells)
+    links.push({from,to,cells})
+  }
+  connect('38,84','38,80')
+  connect('33,53','32,47')
+  const run=()=>simulate(buildings,links,presets.II,80)
+  const idle=run()
+  assert.deepEqual(idle.constraints.map(c=>c.item),[pump.resource,pump.resource])
+  assert.deepEqual(idle.flow,[0,0])
+  assert.equal(idle.missingFluids.size,0)
+  const findings=stats=>analyze(buildings,links,presets.II,stats,80).marks.get('32,47').findings
+  assert.deepEqual(findings(idle).map(f=>f.label),['Нет общей зоны'])
+  assert.match(findings(idle)[0].text,/2 .*кузниц.*Куприй/)
+  buildings.set('38,84',{...pump,resource:'item_gas_inert'})
+  assert.deepEqual(run().missingFluids.get('32,47'),[{item:pump.resource,connected:false}])
+  buildings.set('38,84',pump)
+  buildings.set('32,29',{...forge,rotation:90})
+  buildings.set('33,25',{...pump,rotation:90})
+  buildings.set('28,26',pole)
+  connect('33,25','32,29')
+  const noBelt=run()
+  assert.equal(noBelt.missingFluids.size,0)
+  assert.deepEqual(findings(noBelt).map(f=>f.label),['Нужна лента'])
+  buildings.set('20,38',{kind:'pac',rotation:0,resource:'item_copper_nugget'})
+  buildings.set('39,37',{kind:'sub_pac',rotation:90})
+  connect('20,38','39,37',40)
+  const working=run()
+  assert.deepEqual(working.flow,[3,3,3,30])
+  assert.deepEqual(working.exports['39,37'],{item_copper_enr_heng:30})
+  assert.equal(working.missingFluids.size,0)
+  assert.equal(working.projectionIssues.size,0)
+  assert.deepEqual(findings(working),[])
   console.log('Pipelines: pairing, range, movement, copy, migration, channel balance and flow passed')
 }

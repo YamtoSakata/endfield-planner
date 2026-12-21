@@ -10,7 +10,7 @@ export async function testAnalysis(server) {
   const furnace=unit('furnance_1','furnance_iron_nugget_1')
   const belt=(from,to,limit,mode='belt')=>({from:{id:from,mode},to:{id:to,mode},limit,cells:[]})
   const pipe=(a,b,cap)=>belt(a,b,cap,'pipe')
-  const tech={...presets.IV,depotIn:120,depotOut:120}
+  const tech={...presets.IV,belt:120,depotIn:120,depotOut:120}
   function scan(factory,links,stage=tech) {
     const buildings=new Map(Object.entries({'-1,0':unit('pylon'),'0,-5':unit('pac'),...factory}))
     const stats=simulate(buildings,links,stage)
@@ -34,7 +34,7 @@ export async function testAnalysis(server) {
   const stacked=scan({...simple,'0,-3':source('item_plant_moss_powder_3'),
     '1,1':unit('furnance_1','furnance_carbon_powder_3')},lines,presets.II)
   assert.ok(stacked.findings.some(f=>f.target==='0,-3' && f.text.includes('30/30') && f.text.includes('Узел разгрузки склада')))
-  assert.ok(stacked.findings.some(f=>f.target==='edge:0' && f.text.includes('30/60') && f.text.includes('90 ед./мин')))
+  assert.ok(stacked.findings.some(f=>f.target==='edge:0' && f.text.includes('30/30') && f.text.includes('90 ед./мин') && f.text.includes('своём пресете')))
   assert.equal(stacked.outputs[0].max,60)
   const port=scan({...simple,'0,-3':source('item_plant_grass_1'),
     '1,1':unit('furnance_1','furnance_carbon_material_5')},lines,presets.II)
@@ -98,10 +98,13 @@ export async function testAnalysis(server) {
   const wrong=scan({...filler,'-4,1':source('item_liquid_acid')},[...lines,supply])
   assert.deepEqual(warnings(wrong),dry)
   const stopped=scan(filler,[...lines,supply],{...tech,pac:0})
-  assert.ok(warnings(stopped)[0].text.includes('0 /мин'))
+  const noFlow=result=>result.findings.filter(f=>f.label==='Нет потока в трубе')
+  assert.deepEqual(warnings(stopped),[])
+  assert.ok(noFlow(stopped)[0].text.includes('0 /мин'))
   assert.ok(stopped.findings.some(f=>f.label==='Нет питания'))
   const blocked=scan(filler,[lines[0],supply])
-  assert.ok(warnings(blocked)[0].text.includes('0 /мин'))
+  assert.deepEqual(warnings(blocked),[])
+  assert.ok(noFlow(blocked)[0].text.includes('0 /мин'))
   assert.ok(blocked.findings.some(f=>f.label==='Выход ограничен'))
   const running=scan(filler,[...lines,supply])
   assert.deepEqual(warnings(running),[])

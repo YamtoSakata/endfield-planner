@@ -1,7 +1,6 @@
-import { language } from '../i18n'
-import { gasName } from '../data/database'
-import { t, onLanguageChange } from '../i18n'
-import { isGridIndependent, isCore, items, machines, recipeById } from '../data/database'
+import { language, t } from '../i18n'
+import { gasName, isGridIndependent, isCore, items, machines, recipeById, type Recipe } from '../data/database'
+import type { ProjectionIssue } from './projections'
 import { laneKey, outletName, type Link, type Port } from '../network'
 import { format, simulate } from '../simulation'
 import { depotLimit, limitNames, type Technology } from '../technology'
@@ -29,8 +28,13 @@ export type Mark = {
   action?:Action
 }
 export const edgeId = (i:number) => 'edge:'+i
-export let fluidWarning=t('noWaterGasConnection')
-onLanguageChange(()=>{ fluidWarning=t('noWaterGasConnection') })
+export const fluidWarning=(connected:boolean)=>t(connected?'noPipeFlow':'noWaterGasConnection')
+export const projectionLabel=(issue:ProjectionIssue)=>t(issue==='overlap'?'forgeOverlap':'forgeFeed')
+export function projectionHint(recipe:Recipe,issue:ProjectionIssue) {
+  const feeds=new Set(recipe.inputs.filter(f=>items[f.itemId].phase==='solid').map(f=>items[f.itemId].name))
+  return t(issue==='overlap'?'forgeOverlapHint':'forgeFeedHint')
+    .replace('{count}',String(recipe.facilitiesPerRun??1)).replace('{items}',[...feeds].join(', '))
+}
 export function fluidDetail({item,connected}:{item:string;connected:boolean}) {
   return items[item].name+(connected?(' '+t('pipeFlowStopped0Min')):(' '+t('connectAPipeCarryingThisResource')))
 }
@@ -250,7 +254,8 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
     const stage=transport[from.mode]===max
     const label=stage?t('stageLimit'):transport.limit===max?t('manualLimit'):t('lineTier')
     const branches=Math.max(2,Math.ceil(potential/max-EPS))
-    const advice=stage && transport.limit===undefined && transport.tier===undefined
+    const advice=stage && from.mode==='belt' ? t('adjustCustomBeltSpeed')
+      : stage && transport.limit===undefined && transport.tier===undefined
       ? t('upgradeTheAicStage') : t('raiseTheLineLimits')
     const ending=branches%10, lastTwo=branches%100
     const noun=lastTwo>=11&&lastTwo<=14?t('branches'):ending===1?t('branch'):ending>=2&&ending<=4?t('branchesLabel'):t('branches')
@@ -309,8 +314,11 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
       }
     }
     if(!n || mark.findings.some(v=>v.critical)) continue
-    if(recipeById[b.recipe??'']?.projector) {
-      if(!stats.loads[id]) hit(id,t('inputShortage'),language==='ru'?'Проверьте газ, ленту и перекрытие проекций.':'Check gas, feed belt and overlapping projections.',{critical:true})
+    const recipe=recipeById[b.recipe??'']
+    if(recipe?.projector) {
+      const issue=stats.projectionIssues.get(id)
+      if(issue) hit(id,projectionLabel(issue),projectionHint(recipe,issue),{critical:true})
+      else if(!stats.loads[id]) hit(id,t('inputShortage'),t('forgeStoppedHint'),{critical:true})
       continue
     }
     const load=stats.loads[id]??0
@@ -374,7 +382,7 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
   // effect of an offline plant, blocked output or another missing input.
   for(const [id,missing] of stats.missingFluids) {
     for(const input of missing)
-      hit(id,fluidWarning,fluidDetail(input),{item:input.item,critical:true})
+      hit(id,fluidWarning(input.connected),fluidDetail(input),{item:input.item,critical:true})
   }
   // Plot warnings take display priority without suppressing flow diagnostics.
   for(const issue of outside) marks.get(issue.target)!.findings.unshift(issue)
