@@ -128,7 +128,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     }
   }
   const removing=tool==='erase'?pointed:''
-  const poles=[...buildings].filter(([id,b])=>b.kind==='pylon'&&id!==removing&&!group?.block.buildings.has(id)&&insidePlot(plot,position(id),b))
+  const poles=[...buildings].filter(([id,b])=>b.kind==='pylon'&&id!==removing&&!group?.block.buildings.has(id))
   const proposed:Point[]=[]
   function coverage(p:Point,b:Building,preview=false,focus=false) {
     const gas=b.kind==='vaporizer_1'
@@ -157,7 +157,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
       ctx.stroke()
     }
     ctx.restore()
-    if(preview&&!gas&&insidePlot(plot,p,b)) proposed.push(p)
+    if(preview&&!gas) proposed.push(p)
     if(gas && (preview||focus)) buildings.forEach((consumer,id)=>{
       const need=recipeById[consumer.recipe??'']?.gasEnv
       if(!need) return
@@ -168,7 +168,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
   ctx.save()
   ctx.translate(-.5,-.5)
   buildings.forEach((b,id)=>{
-    if(!insidePlot(plot,position(id),b)) return
+    if(!withinBuildingBounds(plot,position(id),b)) return
     if(id===removing || stamp&&group?.block.buildings.has(id)) return
     const focus=id===selected||id===pointed
     coverage(position(id),b,false,focus)

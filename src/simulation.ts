@@ -4,7 +4,7 @@ import { powered } from './engine/coverage'
 import { language } from './i18n'
 import { solveFactory } from './engine/solver'
 import { depotNetwork } from './depot'
-import { insidePlot, outsideCount, withinBuildingBounds, type PlotSize } from './plot'
+import { outsideCount, withinBuildingBounds, type PlotSize } from './plot'
 import { isGridIndependent, machines } from './data/database'
 import { position, type Building } from './types'
 import { type Link } from './network'
@@ -16,7 +16,7 @@ export function simulate(buildings:Map<string,Building>, links:Link[]=[], tech:T
   const all=[...buildings]
   const outside=outsideCount(plot,buildings,links)
   const depot=depotNetwork(buildings,plot)
-  const pylons=all.filter(([id,b])=>b.kind==='pylon' && insidePlot(plot,position(id),b)).map(([id])=>position(id))
+  const pylons=all.filter(([,b])=>b.kind==='pylon').map(([id])=>position(id))
   const covered=new Set(all.filter(([id,b])=>{
     if(isGridIndependent(b.kind)) return true
     return withinBuildingBounds(plot,position(id),b) && pylons.some(p=>powered(p,id,b))

@@ -8,7 +8,7 @@ export async function testLocations(server) {
   const {size}=await server.ssrLoadModule('/src/types.ts')
   const {dockingHint}=await server.ssrLoadModule('/src/depot.ts')
   const {limits}=await server.ssrLoadModule('/src/engine/region.ts')
-  const equipment=['miner_1','miner_2','miner_3','pump_1','pump_2','gas_pump_1',
+  const equipment=['pylon','miner_1','miner_2','miner_3','pump_1','pump_2','gas_pump_1',
     'pipe_inlet','pipe_outlet','pipe_inlet_dual','pipe_outlet_dual']
   const initial=snapshot().activeId
   editor.createFactory()

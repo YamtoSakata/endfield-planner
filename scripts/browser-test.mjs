@@ -407,7 +407,15 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
       await tool('pump_1')
       await click(...point)
       if(!blueprint().buildings.some(([id,b])=>id==='-4,10' && b.kind==='pump_1')) throw Error('external pump')
+      const demand=()=>document.querySelector('.energy b').textContent.split(' / ')[1]
+      const pole=[point[0],point[1]+3*step]
+      await tool('pylon')
+      await click(...pole)
+      if(!blueprint().buildings.some(([id,b])=>id==='-4,13' && b.kind==='pylon') || !demand().startsWith('10 '))
+        throw Error('external pylon and pump demand '+demand())
       await tool('erase')
+      await click(...pole)
+      if(!demand().startsWith('0 ')) throw Error('removed external pylon')
       await click(...point)
       await tool('select')
     }
@@ -456,7 +464,7 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
   await confirmCopy()
   if(blueprint().links.length!==1 || blueprint().location!=='center' || blueprint().stage!=='III') throw Error('copy sandbox')
   const at=(column,row)=>[frame[0]+(column+.5)*frame[2]/blueprint().plot,frame[1]+(row+.5)*frame[2]/blueprint().plot]
-  await tool('pylon')
+  await tool('furnance_1')
   await click(...at(45,5))
   if(!blueprint().buildings.some(([id])=>id==='45,5')) throw Error('place in plot')
   await changePlot('infra')
@@ -471,7 +479,7 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
   if(!red||blueprint().plot!==40||blueprint().links.length!==1) throw Error('resized plot')
   if(!document.querySelector('.notices')?.textContent.includes('за границей площадки')) throw Error('boundary notice')
   const count=blueprint().buildings.length
-  await tool('pylon')
+  await tool('furnance_1')
   await click(...at(40,7))
   if(blueprint().buildings.length!==count) throw Error('outside plot')
   key('Tab')
@@ -994,7 +1002,7 @@ if(panel.textContent.includes('30') && panel.textContent.includes('Произв�
     outline(...args)
   }
   await changePlot('dam')
-  await tool('pylon')
+  await tool('furnance_1')
   await click(...at(5,5))
   await tool('box')
   await click(...at(5,5))
