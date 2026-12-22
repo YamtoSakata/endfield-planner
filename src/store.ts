@@ -98,6 +98,10 @@ onLanguageChange(()=>{
 export const snapshot = () => state
 export const useEditor = () => useSyncExternalStore(subscribe, snapshot)
 export const toggleReport = () => update({report:!state.report})
+export function showMachine(id:string) {
+  if(state.buildings.has(id)) update({report:false,tool:'select',group:null,selected:id,start:null,line:null,
+    focus:{target:id,label:'',text:''}})
+}
 export function setRules(rules:Rules) {
   try { localStorage.setItem('aic.rules.'+rules.domain,JSON.stringify(rules)) }
   catch { notify('⚠ localStorage') }

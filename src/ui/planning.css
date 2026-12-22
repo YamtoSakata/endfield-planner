@@ -12,3 +12,10 @@
 #planning summary {cursor:pointer; color:#89dcc1; padding:4px 0}
 #planning small {display:block; color:#abb5be}
 #planning p {color:#c6cbd0}
+#planning .plan-status {color:#ffd26e; font-weight:600; margin:6px 0}
+#planning .plan-goal {display:flex; gap:6px; align-items:center; margin:7px 0}
+#planning .plan-goal select {min-width:0}
+#planning .plan-goal input {flex-shrink:0}
+#planning .plan-goal button, #planning .plan-add {padding:6px 9px; background:#323840; color:#d5ecff}
+#planning button {min-width:28px;height:auto;min-height:30px}
+#planning button:disabled {opacity:.55}

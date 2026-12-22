@@ -31,6 +31,7 @@ export class BeltMotion {
   private stats?:Network['stats']
   private phase=0
   private elapsed=0
+  get seconds(){return this.elapsed}
   private pulse=0
   private results=new Map<string,PulseResult>()
   private listeners=new Set<()=>void>()

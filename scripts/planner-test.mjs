@@ -7,13 +7,32 @@ export async function testPlanner(server) {
   const {recipes}=await load('data/database')
   const {presets}=await load('technology')
   const {defaults}=await load('engine/region')
+  const rules={...defaults('domain_1'),enabled:true}
+  rules.caps.item_iron_ore=15
+  const iron='item_iron_nugget'
+  const reserve=rate=>({reserved:[{item:'item_iron_cmpt',rate}]})
+  const combined=plan(iron,30,rules,presets.II,false,reserve(6))
+  assert.equal(combined.rate,9)
+  assert.equal(combined.lines.find(l=>l.item?.id==='item_iron_ore').outputs[0].rate,15)
+  assert.equal(combined.lines.find(l=>l.id==='component_iron_cmpt_1').outputs[0].rate,6)
+  assert.ok(combined.equipment>=18)
+  assert.equal(plan(iron,0,rules,presets.II,true,reserve(6)).rate,9)
+  assert.equal(plan(iron,30,rules,presets.II,false,reserve(16)).error,'missing')
+  assert.equal(plan(iron,30,rules,presets.II,false,reserve(0)).error,'invalid')
+  assert.equal(plan(iron,30,rules,presets.II,false,{recipe:'furnance_iron_nugget_2'}).error,'missing')
+  assert.equal(plan(iron,30,rules,presets.II,false,{recipe:'furnance_iron_nugget_1'}).rate,15)
   const targets=new Set(recipes.flatMap(r=>r.outputs.map(f=>f.itemId)))
   const scenarios=[defaults('domain_2'),...['domain_1','domain_2'].map(id=>({...defaults(id),enabled:true}))]
   for(const rules of scenarios) {
     const name=rules.enabled?rules.domain:'sandbox'
     const missing=[]
+    const unknown=[]
     for(const id of targets) {
       const result=plan(id,30,rules,presets.II)
+      if(result.error==='unknown') {
+        unknown.push(id)
+        continue
+      }
       if(result.error) {
         assert.equal(result.error,'missing')
         missing.push(id)
@@ -37,6 +56,7 @@ export async function testPlanner(server) {
         assert.ok(q>=-1e-5,[name,id,item,q].join(' '))
     }
     assert.ok(missing.length<targets.size && !missing.includes('item_iron_nugget'))
-    console.log('Planner '+name+': '+(targets.size-missing.length)+' balanced, '+missing.length+' without a plan')
+    assert.deepEqual(unknown,name==='domain_1'?['item_proc_battery_3']:[])
+    console.log('Planner '+name+': '+(targets.size-missing.length-unknown.length)+' balanced, '+missing.length+' without a plan, '+unknown.length+' unresolved')
   }
 }

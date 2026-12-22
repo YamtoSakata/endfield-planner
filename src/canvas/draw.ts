@@ -39,7 +39,7 @@ export async function preloadIcons(urls:Set<string>) {
   await Promise.all([...urls].map(url=>imageFor(url).decode()))
 }
 
-type PrintView={state:ReturnType<typeof snapshot>; width:number; height:number}
+type PrintView={state:ReturnType<typeof snapshot>; width:number; height:number; options:import('./guide').GuideOptions}
 export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point | null, repaint:()=>void,
   drag?:{box?:Point;grab?:Point;wire?:string}, print?:PrintView) {
   const state=print?.state??snapshot()
@@ -139,7 +139,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
   function coverage(p:Point,b:Building,preview=false,focus=false) {
     const gas=b.kind==='vaporizer_1'
     if(!gas && b.kind!=='pylon') return
-    if(print?!gas:!preview&&!focus&&!(gas?layers.gas:layers.power)) return
+    if(print?!gas||!print.options.zones:!preview&&!focus&&!(gas?layers.gas:layers.power)) return
     const {x,y,side}=field(p,gas)
     const env=recipeById[b.recipe??'']?.environment
     const color=gas?['#8ad6ff','#79e5df','#60a5fa','#d5ed65','#c391ff'][env??0]:'#34d399'
@@ -178,9 +178,9 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     if(id===removing || stamp&&group?.block.buildings.has(id)) return
     const focus=id===selected||id===pointed
     coverage(position(id),b,false,focus)
-    if(layers.forge||print||focus) drawForgeZones(ctx,position(id),b,false,!!stats.loads[id])
+    if(print?print.options.zones:layers.forge||focus) drawForgeZones(ctx,position(id),b,false,!!stats.loads[id])
   })
-  if((layers.forge||print) && !moving) drawFields(ctx,stats.fields,cam.angle)
+  if((print?print.options.zones:layers.forge) && !moving) drawFields(ctx,stats.fields,cam.angle)
   if(placing) {
     coverage(hover,{kind:tool,rotation},true)
     drawForgeZones(ctx,hover,{kind:tool,rotation},true)
@@ -231,7 +231,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
   }
   const eraseTarget=tool==='erase' && hover && visibleLineAt(hover)
   forEachLayer(links,(l,i)=>{
-    if(!print&&!layers[l.from.mode]&&tool!==l.from.mode) return
+    if(print?!print.options[l.from.mode]:!layers[l.from.mode]&&tool!==l.from.mode) return
     const c=stats.constraints[i]
     const color=stats.gates.has(i)?'#67ead7':l.reserve?(analysis?'#ffc044':'#929ba6'):c.mixed?'#fb7185':l.from.mode==='pipe'?'#38bdf8':'#fbbf24'
     const invalid=outsideCell(plot,l,buildings)
@@ -327,7 +327,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
       const compact = height < font*5 && width>height
       const multiple=r?.outputs.length>1
       const badge=!!(r || (f.capacity && b.resource))
-      const overview=width<65 || height<26
+      const overview=width<65 || height<26 || (print&&!print.options.labels)
       const side = Math.min(width*(multiple ? .28 : overview ? .62 : .42),height*(overview ? .78 : .51),core?140:72)
       const cx = overview ? 0 : compact ? -width/2+side/2+6 : multiple ? -width*.28 : badge ? -width*.09 : 0
       const cy = compact || overview ? 0 : -height*.18
@@ -451,7 +451,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     }
     ctx.restore()
   }
-  drawPipePairs(ctx,cam,state,!!print,wire,pointer,pointed)
+  if(!print||print.options.pipe) drawPipePairs(ctx,cam,state,!!print,wire,pointer,pointed)
   if(analysis) drawAnalysis(ctx,cam,hover,url=>bitmap(url,repaint))
   if (placing) tile(hover,ghost?.building??{kind:tool,rotation})
   function highlight(block:Block,color:string) {

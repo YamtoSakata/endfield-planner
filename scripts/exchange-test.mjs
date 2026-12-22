@@ -8,6 +8,21 @@ export async function testExchange(server) {
   const {evaluateFactory}=await server.ssrLoadModule('/src/store.ts')
   const {ports,route}=await server.ssrLoadModule('/src/network.ts')
   const {presets}=await server.ssrLoadModule('/src/technology.ts')
+  const {area,forecast,outputPerCell,warehouseFlow}=await server.ssrLoadModule('/src/engine/metrics.ts')
+  const {layoutDiff}=await server.ssrLoadModule('/src/engine/layoutDiff.ts')
+  const {HistoryLog}=await server.ssrLoadModule('/src/engine/historyLog.ts')
+  const empty={buildings:new Map(),links:[]}
+  assert.deepEqual(area(empty,40),{used:0,free:1600})
+  const cross={buildings:new Map(),links:[{cells:[{x:2,y:2},{x:1,y:2}]},{cells:[{x:1,y:2},{x:1,y:3}]}]}
+  assert.deepEqual(area(cross,0),{used:3,free:null})
+  assert.equal(forecast(5,20,3).minutes,5)
+  assert.equal(forecast(0,20,-5).minutes,0)
+  assert.equal(forecast(20,20,5).minutes,0)
+  assert.equal(forecast(4,null,-2).minutes,2)
+  assert.equal(forecast(4,null,2).status,'unlimited')
+  assert.equal(forecast(4,4,0).status,'stable')
+  assert.equal(forecast(5,4,0).status,'invalid')
+  assert.equal(forecast(NaN,4,2).status,'invalid')
   for(const id of locationIds) {
     const f=newFactory('Схема · '+id,id)
     const json=blueprintJSON(f)
@@ -39,6 +54,36 @@ export async function testExchange(server) {
   }
   connect('6,4','6,8',17.5)
   connect('6,8','9,14',22)
+  const modified=structuredClone(f)
+  modified.links.reverse()
+  modified.links[0].limit=12
+  modified.buildings.get('6,8').rotation=90
+  modified.buildings.delete('2,7')
+  modified.buildings.set('0,60',{kind:'pylon',rotation:0})
+  const diff=layoutDiff(f,modified)
+  assert.deepEqual(diff.counts,{added:0,removed:0,changed:1,same:1})
+  assert.equal(diff.buildings.get('6,8'),'changed')
+  assert.equal(diff.buildings.get('2,7'),'removed')
+  assert.equal(diff.buildings.get('0,60'),'added')
+  const state={...evaluateFactory(f),activeId:f.id}
+  const iron='item_iron_nugget'
+  assert.equal(warehouseFlow(state.stats,iron,buildings),17.5)
+  assert.equal(warehouseFlow(state.stats,'item_iron_ore',buildings),-17.5)
+  assert.equal(outputPerCell(empty,state.stats,iron,0).density,null)
+  const single={buildings:new Map([['6,8',buildings.get('6,8')]]),links:[]}
+  assert.ok(Math.abs(outputPerCell(single,state.stats,iron,area(single,80).used).density-17.5/9)<1e-7)
+  const history=new HistoryLog()
+  history.toggle(state,iron,0)
+  for(let n=1;n<650;n++) history.sample(state,n)
+  assert.equal(history.points.length,601)
+  assert.ok(Math.abs(history.points.at(-1).production-17.5)<1e-7)
+  history.toggle(state,iron,650)
+  history.sample(state,660)
+  assert.equal(history.points.at(-1).time,649)
+  history.toggle(state,iron,665)
+  assert.equal(history.points.at(-1).gap,true)
+  history.sample({...state,activeId:'other'},670)
+  assert.equal(history.points.length,0)
   const json=blueprintJSON(f)
   for(const text of [json,await compressBlueprint(json)]) {
     const copy=await parseBlueprint(text)

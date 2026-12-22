@@ -1,5 +1,6 @@
 import { factoryName } from '../blueprint'
-import { t } from '../i18n'
+import { language, t } from '../i18n'
+import { ResourceTools } from './ResourceTools'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDownWideNarrow, ChartNoAxesCombined, Search, X } from 'lucide-react'
 import { categories, resourceReport } from '../engine/report'
@@ -39,6 +40,7 @@ export function Report() {
   const {buildings,stats,factories,activeId}=useEditor()
   const rows=useMemo(()=>resourceReport(buildings,stats),[buildings,stats])
   const [query,setQuery]=useState('')
+  const [tools,setTools]=useState(false)
   const [filter,setFilter]=useState('all')
   const [sort,setSort]=useState('default')
   const normalize=(text:string)=>text.trim().toLowerCase().replaceAll('ё','е')
@@ -61,6 +63,7 @@ export function Report() {
       <div className="stripes flex-1 h-3"/>
       <button onClick={toggleReport} aria-label={t('closeReport')}><kbd>Esc</kbd><X size={20}/></button>
     </div>
+    {tools&&rows.length?<ResourceTools rows={rows} back={()=>setTools(false)}/>:<>
     <div className="report-tools">
       <label><Search size={16}/><input autoFocus type="search" placeholder={t('searchByName')} aria-label={t('searchByName')}
         value={query} onChange={e=>setQuery(e.target.value)}/></label>
@@ -76,6 +79,7 @@ export function Report() {
           <option value="usage">{t('byConsumption')}</option>
         </select>
       </label>
+      <button className="resource-open" disabled={!rows.length} onClick={()=>setTools(true)}>{language==='ru'?'Потоки и склад':'Flows and depot'} ↗</button>
     </div>
     <div className="report-list">
       <div className="report-columns report-head">
@@ -93,5 +97,6 @@ export function Report() {
       {!visible.length && <div className="report-empty">{rows.length?t('noMatchesForTheseFilters'):t('assignAnInputResourceOrSelect')}</div>}
     </div>
     <div className="report-note">{t('fullLoadBalanceIncludesRawMaterial')}</div>
+    </>}
   </dialog>
 }

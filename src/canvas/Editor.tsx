@@ -1,5 +1,6 @@
 import { t } from '../i18n'
 import { liveBelts } from '../engine/belts'
+import { historyLog } from '../engine/historyLog'
 import {isLine, lineAt, ports} from '../network'
 import {isCore, machines} from '../data/database'
 import { pipeHandle } from '../pipelines'
@@ -60,6 +61,7 @@ export function Editor() {
         return
       }
       drawParticles(particles,cam,time,motion,paint)
+      historyLog.sample(snapshot(),liveBelts.seconds)
       const alerts=stats.missingFluids.size>0
       if(alerts) drawFluidWarnings(particles,cam,hover,reducedMotion.matches || time%1200<600,hudBottom)
       if(snapshot().layers.motion && stats.flow.some(n=>n>0)) animation=requestAnimationFrame(animate)
@@ -135,10 +137,10 @@ export function Editor() {
       cancelAnimationFrame(flight)
       if(!target) return
       hover=null
-      const panel=document.getElementById('manual')!
+      const panel=document.getElementById('manual')
       const narrow=window.matchMedia('(max-width: 800px)').matches
-      const w=narrow?canvas.clientWidth:panel.offsetLeft
-      const h=narrow?panel.offsetTop:canvas.clientHeight
+      const w=narrow||!panel?canvas.clientWidth:panel.offsetLeft
+      const h=narrow&&panel?panel.offsetTop:canvas.clientHeight
       const c=screen(cam,targetCenter(target))
       const dx=w/2-c.x
       const dy=(h+document.querySelector('header')!.getBoundingClientRect().bottom)/2-c.y

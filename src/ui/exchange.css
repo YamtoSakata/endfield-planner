@@ -1,6 +1,11 @@
 .exchange-actions { display: grid; grid-template-columns: repeat(2,1fr); gap: 5px; margin: 12px 0; }
 #factories .exchange-actions button { min-height: 36px; height: auto; padding: 6px; background: #2b3036; }
-#factories .exchange-actions button:last-of-type { grid-column: 1/-1; color: var(--signal); }
+#factories .exchange-actions button:nth-child(3) { color: var(--signal); }
+.version-form {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.version-form input {background:#12171c;border:1px solid #49515b;padding:8px;min-width:0;flex:1}
+.version-row {border-top:1px solid #444d54;padding:12px 0;margin-top:12px}
+.version-row strong {color:#ffd470}
+.version-row .exchange-buttons {margin-top:8px}
 #factories .exchange-actions button:hover, #exchange button:hover { background: #444950; }
 .exchange-actions [role=alert], #exchange [role=alert] { grid-column: 1/-1; color: #ff939d; }
 #exchange {
@@ -23,3 +28,12 @@
 .exchange-buttons { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
 .exchange-energy { display: flex; flex-wrap: wrap; justify-content: space-between; padding: 12px; margin-top: 14px; gap: 8px; color: #b7c1ce; background: #242a31; font-size: 12px; }
 .exchange-energy b { display: block; font-size: 17px; color: white; }
+#exchange:has(.layout-comparison) {width:min(780px,94vw)}
+#exchange summary {cursor:pointer;color:#9ad5c2;margin:10px 0}
+#exchange .layout-map {width:100%;height:auto;background:#11171d;border:1px solid #3c4650;margin:10px 0 4px;position:static}
+#exchange figcaption {color:#b4c5d5;text-align:center}
+.review-maps {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.layout-comparison table {width:100%;margin-top:12px;table-layout:fixed;font-size:13px}
+.layout-comparison td,.layout-comparison th {padding:6px;border-bottom:1px solid #394048;text-align:right}
+.layout-comparison :is(td,th):first-child {width:42%;text-align:left}
+.layout-comparison th {color:#ffcb60}

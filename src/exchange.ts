@@ -72,7 +72,7 @@ function validLayout(f:Blueprint) {
   return true
 }
 
-export async function parseBlueprint(text:string):Promise<Blueprint> {
+export async function inspectBlueprint(text:string) {
   const code=text.trim()
   if(code.length>maxBytes*1.5) throw Error(t('blueprintTooLarge'))
   const json=code.startsWith(prefix)?await decompress(code):code
@@ -93,7 +93,11 @@ export async function parseBlueprint(text:string):Promise<Blueprint> {
     expandPoles(map,links,plot)
   }
   if(map.size!==buildings.length || !validLayout(f)) throw Error()
-  return f
+  return {factory:f,version:Number(data.schemaVersion)}
+}
+
+export async function parseBlueprint(text:string):Promise<Blueprint> {
+  return (await inspectBlueprint(text)).factory
 }
 
 // Preserve absolute coordinates when possible. Otherwise move the entire

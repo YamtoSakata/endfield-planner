@@ -70,7 +70,10 @@ function card(ctx:CanvasRenderingContext2D,state:State,summary:Summary,height:nu
   }
 }
 
-export async function renderGuide(state:State) {
+export type GuideOptions={scale:number;crop:boolean;summary:boolean;labels:boolean;belt:boolean;pipe:boolean;zones:boolean}
+export const defaultGuide:GuideOptions={scale:1,crop:false,summary:true,labels:true,belt:true,pipe:true,zones:true}
+
+export async function renderGuide(state:State,options=defaultGuide) {
   const {plot,buildings,stats}=state
   const summary=guideSummary(stats)
   // Include off-screen machines, PAC slot choices and every co-product.
@@ -88,19 +91,22 @@ export async function renderGuide(state:State) {
   await preloadIcons(urls)
 
   const {origin,w,h}=blockOf(state)
-  const left=plot?Math.min(origin.x,0):origin.x, top=plot?Math.min(origin.y,0):origin.y
-  const width=(plot?Math.max(plot,origin.x+w):origin.x+w)-left
-  const height=(plot?Math.max(plot,origin.y+h):origin.y+h)-top
+  const frame=options.crop?0:plot
+  const left=frame?Math.min(origin.x,0):origin.x, top=frame?Math.min(origin.y,0):origin.y
+  const width=(frame?Math.max(frame,origin.x+w):origin.x+w)-left
+  const height=(frame?Math.max(frame,origin.y+h):origin.y+h)-top
   const cell=Math.min(56,2680/Math.max(width,height))
-  const mapWidth=Math.max(760,Math.ceil(width*cell)+88)
+  const mapWidth=Math.max(options.summary?760:1,Math.ceil(width*cell)+88)
   const rows=summary.sections.reduce((sum,s)=>sum+Math.max(1,s.rows.length),0)
   const cardHeight=506+46*rows+30*summary.warnings.length
   const scale=Math.min(2,Math.max(1,Math.max(width,height)*cell/1250),3200/cardHeight)
-  const mapHeight=Math.max(Math.ceil(height*cell)+88,Math.ceil(cardHeight*scale))
+  const mapHeight=Math.max(Math.ceil(height*cell)+88,options.summary?Math.ceil(cardHeight*scale):0)
   const canvas=document.createElement('canvas')
-  canvas.width=mapWidth+Math.ceil(cardWidth*scale)
-  canvas.height=mapHeight
+  const pixels=mapWidth+(options.summary?Math.ceil(cardWidth*scale):0)
+  canvas.width=Math.ceil(pixels*options.scale)
+  canvas.height=Math.ceil(mapHeight*options.scale)
   const ctx=canvas.getContext('2d')!
+  ctx.scale(options.scale,options.scale)
   ctx.fillStyle='#1c2025'
   ctx.fillRect(0,0,mapWidth,mapHeight)
   const x=(mapWidth-width*cell)/2, y=(mapHeight-height*cell)/2
@@ -109,7 +115,7 @@ export async function renderGuide(state:State) {
   ctx.beginPath()
   ctx.rect(0,0,mapWidth,mapHeight)
   ctx.clip()
-  draw(ctx,cam,null,()=>{},undefined,{state,width:mapWidth,height:mapHeight})
+  draw(ctx,cam,null,()=>{},undefined,{state,width:mapWidth,height:mapHeight,options})
   if(!plot) {
     ctx.strokeStyle='#ffca35'
     ctx.lineWidth=2
@@ -118,6 +124,6 @@ export async function renderGuide(state:State) {
   ctx.restore()
   ctx.translate(mapWidth,0)
   ctx.scale(scale,scale)
-  card(ctx,state,summary,mapHeight/scale)
+  if(options.summary) card(ctx,state,summary,mapHeight/scale)
   return new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error()),'image/png'))
 }
