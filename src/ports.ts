@@ -5,6 +5,11 @@ export type Mode = 'belt'|'pipe'
 export type Port = Point & {id:string; side:number; out:boolean; mode:Mode; outlet?:string}
 export const directions = [{x:1,y:0},{x:0,y:1},{x:-1,y:0},{x:0,y:-1}]
 export const portKey = (p:Port)=>key(p)+'/'+p.side
+export function localSide(b:Building,p:Port) {
+  const side=(p.side-b.rotation/90+4)%4
+  return b.mirrored?(6-side)%4:side
+}
+export const beltFilter=(b:Building,p:Port)=>p.mode==='belt'?b.filters?.[localSide(b,p)]:undefined
 export function ports(id:string,b:Building,junction:Mode='belt') {
   const f=machines[b.kind], origin=position(id)
   const result:Port[]=[]

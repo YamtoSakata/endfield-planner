@@ -33,9 +33,10 @@ export function resourceReport(buildings:Map<string,Building>, stats:ReturnType<
   for(const {recipe} of buildings.values()) if(recipe) counts.set(recipe,(counts.get(recipe)??0)+1)
   for(const {item,rate,limit} of stats.supplies) if(item) add(item,'production',rate,limit)
   for(const [id,b] of buildings) {
-    if(!b.recipe) continue
-    const count=counts.get(b.recipe)!
-    const load=Math.floor(count/(recipeById[b.recipe].facilitiesPerRun??1))/count
+    if(!b.recipe && !stats.nominal[id]) continue
+    const recipe=recipeById[b.recipe??'']
+    const count=counts.get(b.recipe??'')??1
+    const load=recipe?.projector?1:Math.floor(count/(recipe?.facilitiesPerRun??1))/count
     for(const side of ['inputs','outputs'] as const) {
       for(const [item,rate] of Object.entries(stats.nominal[id][side])) {
         if(side==='inputs') consumed.add(item)

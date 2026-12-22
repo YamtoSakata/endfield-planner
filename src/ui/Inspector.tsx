@@ -1,3 +1,4 @@
+import { ForgeControls, SplitterFilters } from './Forge'
 import { limits } from '../engine/region'
 import { gasName } from '../data/database'
 import { language, t } from '../i18n'
@@ -23,11 +24,11 @@ function Item({id}:{id:string}) {
   const i = items[id]
   return <span className="inline-flex items-center gap-2"><Icon asset={i}/>{i.name}</span>
 }
-function Flows({title,flows,load,actual}:{title:string; flows:Flow[]; load:number;actual?:Record<string,number>}) {
+function Flows({title,flows,load}:{title:string; flows:Flow[]; load:number}) {
   return <section>
     <h3>{title} {t('perCycleActualMaxPerMinute')}</h3>
     {flows.map((f,index)=><div key={index} className="flex justify-between gap-2">
-      <Item id={f.itemId}/><b className="whitespace-nowrap">{format(f.amount)} / {format(actual?(actual[f.itemId]??0):f.perMinute*load)} / {format(f.perMinute)}</b>
+      <Item id={f.itemId}/><b className="whitespace-nowrap">{format(f.amount)} / {format(f.perMinute*load)} / {format(f.perMinute)}</b>
     </div>)}
     {!flows.length && '—'}
   </section>
@@ -48,25 +49,25 @@ export function Inspector() {
   const port=terminals[corePort]
   const inlet=port && !port.out
   const portLine=port?corePortLine(links,port):-1
-  const resource=inlet?stats.constraints[portLine]?.item:port?outletResource(b,port):b.resource
+  const resource=port&&!inlet?outletResource(b,port):b.resource
+  const received=stats.streams[portLine]?.received??{}
   const picker=source || (core && !inlet)
   const load=stats.loads[selected]??0
   const junction=f.role==='belt'
   const supplied=new Set<string>()
   links.forEach((l,i)=>{
-    const item=stats.constraints[i].converted?.product??stats.constraints[i].item
-    if(l.to.id===selected && item) supplied.add(item)
+    if(l.to.id===selected && stats.constraints[i].item)
+      for(const item of stats.constraints[i].results) supplied.add(item)
   })
   const compatible=compatibleRecipes(b.kind,supplied,excluded)
-  const rates=stats.machineRates[selected]
-  const waiting=r && [...new Set([...r.inputs.map(i=>i.itemId),...(f.sustain?[f.sustain.itemId]:[])])].filter(id=>!supplied.has(id)&&(!r.projector||!rates?.inputs[id]))
+  const waiting=r && !r.projector ? [...new Set([...r.inputs.map(i=>i.itemId),...(f.sustain?[f.sustain.itemId]:[])])].filter(id=>!supplied.has(id)):[]
   const pinned=!!r && !b.autoRecipe
   const missing=stats.missingFluids.get(selected)
   const projection=stats.projectionIssues.get(selected)
   const depot=depotLimit(b.kind,tech)
   const matches = (text:string)=>text.toLowerCase().includes(query.trim().toLowerCase())
   const options = availableItems(b.kind).filter(i=>matches(i.id+' '+i.name))
-  const recipes = f.recipes.filter(r=>!excluded?.has(r.id)&&matches(r.name+' '+r.id+' '+[...r.inputs,...r.outputs].map(m=>m.itemId+' '+items[m.itemId].name).join(' ')))
+  const recipes = r?.projector?[]:f.recipes.filter(r=>!excluded?.has(r.id)&&matches(r.name+' '+r.id+' '+[...r.inputs,...r.outputs].map(m=>m.itemId+' '+items[m.itemId].name).join(' ')))
   return <aside className="inspector fixed right-4 w-90 max-w-[94vw] overflow-auto bg-[#191b1e] border border-white/20 shadow-xl p-4 text-sm">
     <div className="flex items-center justify-between">
       <h2 className="text-lg font-bold flex items-center gap-2"><Icon asset={f} size={36}/>{f.name}</h2>
@@ -84,16 +85,17 @@ export function Inspector() {
         : <>{t('inputs')} {ports(f.buffersIn)}<br/>{t('outputs')} {ports(f.buffersOut)}</>}
     </div>
     {stats.restricted.has(selected)&&<p className="text-rose-300">{language==='ru'?'Заблокировано регионом, лимитом или исследованием':'Region, cap or research restriction'}</p>}
+    {r?.projector && <ForgeControls/>}
+    {b.kind==='splitter' && junctionMode(selected,links)!=='pipe' && <SplitterFilters/>}
     {r?.projector && projection && <div className="text-amber-300">
-      {supplied.has(r.projector.fuel.itemId) && <p className="text-teal-300">{t('forgeFuelConnected')}</p>}
-      <p>{projectionHint(r,projection)}</p>
+      <p>{projectionHint()}</p>
     </div>}
-    {r?.projector && !projection && !load && stats.nominal[selected]?.active && <p className="text-amber-300">{t('forgeStoppedHint')}</p>}
     {stats.depot.disconnected.has(selected) && <p className="text-rose-300">{t('depotDisconnected')}</p>}
     {!stats.covered.has(selected) && <p className="text-rose-300">{t('noPowerPlaceAPylonWithin')} 12×12 {t('cellsOfTheBuildingCenter')}</p>}
     {inlet && <div className="recipe-mode">
       <strong className="text-emerald-300">{t('toDepot')} {outletName(port)} · {format(stats.flow[portLine]??0)} / {format(tech.depotIn)} {t('unitsMin')}</strong>
-      <div>{resource?<Item id={resource}/>:portLine<0?t('connectABeltToTheGreen'):t('noResourceOnTheBelt')}</div>
+      <div>{Object.keys(received).length?Object.entries(received).map(([id,n])=>
+        <div key={id}><Item id={id}/> · {format(n)}</div>):portLine<0?t('connectABeltToTheGreen'):t('noResourceOnTheBelt')}</div>
       <p className="text-zinc-400">{t('theInputAutomaticallyAcceptsTheBelt')}</p>
     </div>}
     {core && !inlet && <div className="recipe-mode">
@@ -119,7 +121,7 @@ export function Inspector() {
     {f.role==='sink' && <div className="recipe-mode"><strong className="text-amber-400">{t('toDepot')} {format(stats.drawn[selected]??0)} {t('unitsMin')}</strong>
       {Object.entries(stats.exports[selected]??{}).map(([id,n])=><div key={id}><Item id={id}/> · {format(n)}</div>)}
     </div>}
-    {!!f.recipes.length && <div className="recipe-mode">
+    {!!f.recipes.length && !r?.projector && <div className="recipe-mode">
       <div className="flex items-center justify-between gap-2">
         <strong className="flex gap-2 items-center text-amber-400">
           {pinned?<Lock size={15}/>:<WandSparkles size={15}/>}{pinned?t('manuallyPinned'):t('autoSelect')}
@@ -167,7 +169,7 @@ export function Inspector() {
         {stats.constraints[i].bottleneck&&<span className="text-rose-300">{t('bottleneck')} {describeLimits(stats.constraints[i].reasons,l.from.mode)}</span>}
         {stats.constraints[i].mixed&&<span className="text-rose-300">{t('mixedResourcesLabel')}</span>}
       </button>)}
-    {r && <>
+    {r && !r.projector && <>
       <h3>{r.name}</h3>
       <h3>{t('cycle')} {r.craftingTime} {t('sLabel')} {format(r.cyclesPerMinute)} {t('cyclesMin')}</h3>
       {t('load')} {format(load*(r.facilitiesPerRun??1)*100)}%
@@ -175,11 +177,11 @@ export function Inspector() {
       {r.environment && <p>{t('gasEnvironmentLabel')}{gasName(r.environment)} · 13×13</p>}
       {r.facilitiesPerRun && <p>{t('buildingsPerCycle')} {r.facilitiesPerRun}</p>}
       {r.powerGeneration && <p>{t('generationLabel')} {format(r.powerGeneration*load)} / {r.powerGeneration} {t('kw')}</p>}
-      <Flows title={t('input')} flows={r.inputs} load={load} actual={r.projector?rates?.inputs:undefined}/>
+      <Flows title={t('input')} flows={r.inputs} load={load}/>
       {f.sustain && <p>{t('catalyst')} <Item id={f.sustain.itemId}/> · {format(f.sustain.ratePerMinute*load)} / {f.sustain.ratePerMinute} {t('unitsMin')}</p>}
-      <Flows title={t('output')} flows={r.outputs} load={load} actual={r.projector?rates?.outputs:undefined}/>
+      <Flows title={t('output')} flows={r.outputs} load={load}/>
     </>}
-    {(picker || !!f.recipes.length) && <>
+    {(picker || (!!f.recipes.length && !r?.projector)) && <>
       <h3>{picker?t('resource'):t('recipes')} · {picker?options.length:recipes.length}</h3>
       <input type="search" value={query} onChange={e=>search(e.target.value)}
         placeholder={t('searchByNameOrId')} className="w-full p-2 mb-2 bg-black/40 border border-white/15"/>

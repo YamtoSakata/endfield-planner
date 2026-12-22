@@ -101,7 +101,12 @@ export function LinePanel() {
     {line && !line.from.id && <p className="mb-2 text-amber-300">{t('extendTheLineToTheHollow')}</p>}
     {line?.reserve && <p className="mb-2 text-amber-300">{t('spareLineExtendToAnInput')}</p>}
     {line && !line.reserve && !line.to.id && <p className="mb-2 text-amber-300">{t('deadEndExtendFromTheLast')}</p>}
-    {constraint?.item&&<p className="mb-2">{items[constraint.item].name}</p>}
+    {constraint?.item && (Object.keys(stats.streams[i].received).length>1 || constraint.converted
+      ? <div className="mb-2 max-w-72"><b>{language==='ru'?'Средний поток на выходе':'Expected output'}</b>
+          {Object.entries(stats.streams[i].received).map(([id,value])=>
+            <p key={id} className="flex justify-between gap-2"><span>{items[id].name}</span>{format(value)} {t('unitsMin')}</p>)}
+        </div>
+      : <p className="mb-2">{items[constraint.item].name}</p>)}
     {constraint?.mixed&&<p className="mb-2 max-w-80 text-rose-300">{t('mixedResourcesDetail')} {constraint.materials.map(k=>items[k].name).join(' + ')}</p>}
     {constraint?.bottleneck&&<p className="mb-2 text-rose-300">{t('capacityBottleneck')}<br/>
       {describeLimits(constraint.reasons,mode)} · {format(constraint.max)} {t('unitsMin')}</p>}

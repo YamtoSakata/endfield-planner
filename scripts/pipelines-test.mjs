@@ -115,7 +115,7 @@ export async function testPipelines(server) {
     assert.deepEqual(simulate(buildings,pipes).flow,pipes.map(()=>0))
   }
   // An external extractor feeds a rotated forge across the plot boundary.
-  const recipe='formation_magic_heng_item_copper_enr_heng_1'
+  const recipe='formation_magic_ming_item_copper_ming_1'
   const pump={kind:'gas_pump_1',rotation:270,resource:'item_gas_xiranite'}
   const forge={kind:'magic_spawner_1',rotation:270,recipe}
   const pole={kind:'pylon',rotation:0}
@@ -136,15 +136,15 @@ export async function testPipelines(server) {
   const run=()=>simulate(buildings,links,presets.II,80)
   const idle=run()
   assert.deepEqual(idle.constraints.map(c=>c.item),[pump.resource,pump.resource])
-  assert.deepEqual(idle.flow,[0,0])
+  assert.deepEqual(idle.flow,[6,6])
   assert.equal(idle.missingFluids.size,0)
   const findings=stats=>analyze(buildings,links,presets.II,stats,80).marks.get('32,47').findings
-  assert.deepEqual(findings(idle).map(f=>f.label),['Нет общей зоны'])
-  assert.match(findings(idle)[0].text,/2 .*кузниц.*Куприй/)
+  assert.deepEqual(findings(idle).map(f=>f.label),['Нужна лента'])
+  assert.match(findings(idle)[0].text,/Куприй/)
   buildings.set('38,84',{...pump,resource:'item_gas_inert'})
   assert.deepEqual(run().missingFluids.get('32,47'),[{item:pump.resource,connected:false}])
   buildings.set('38,84',pump)
-  buildings.set('32,29',{...forge,rotation:90})
+  buildings.set('32,29',{...forge,rotation:90,poles:['T']})
   buildings.set('33,25',{...pump,rotation:90})
   buildings.set('28,26',pole)
   connect('33,25','32,29')
@@ -155,8 +155,8 @@ export async function testPipelines(server) {
   buildings.set('39,37',{kind:'sub_pac',rotation:90})
   connect('20,38','39,37',40)
   const working=run()
-  assert.deepEqual(working.flow,[3,3,3,30])
-  assert.deepEqual(working.exports['39,37'],{item_copper_enr_heng:30})
+  assert.deepEqual(working.flow,[6,6,6,30])
+  assert.deepEqual(working.exports['39,37'],{item_copper_enr_heng:12,item_copper_nugget:18})
   assert.equal(working.missingFluids.size,0)
   assert.equal(working.projectionIssues.size,0)
   assert.deepEqual(findings(working),[])

@@ -1,5 +1,6 @@
+import { forgePoles, fieldColors, fieldLetter } from '../engine/projections'
+import { BeltMotion } from '../engine/belts'
 import { gateCells } from '../engine/gates'
-import { projectionLabel } from '../engine/analysis'
 import { field, gasCoverage, powered } from '../engine/coverage'
 import { t } from '../i18n'
 import {isLine,junctionMode,corePortLine,outletResource,ports,lineAt,linePath,planPlacement,forEachLayer,type Link,type Port} from '../network'
@@ -14,7 +15,7 @@ import { drawAnalysis } from './analysis'
 import { drawPipePairs } from './pipePairs'
 import { drawIcon, drawProducts } from './indicators'
 import { insidePlot, outsideCell, withinBuildingBounds } from '../plot'
-import { drawForgeZones, drawPerimeter, drawExternalLinks } from './zones'
+import { drawFields, drawForgeZones, drawPerimeter, drawExternalLinks } from './zones'
 import { splitBox, destinationBlock, placementCheck, type Block } from '../selection'
 
 const images = new Map<string,HTMLImageElement>()
@@ -119,7 +120,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     for(const [map,end] of [[input,'from'],[output,'to']] as const) {
       const path=new Set<number>()
       stats.constraints.forEach((c,i)=>{
-        if(c.item===state.trace||c.converted?.product===state.trace) path.add(i)
+        if(c.item===state.trace||c.converted?.product===state.trace||stats.streams[i].received[state.trace]) path.add(i)
       })
       for(const i of path) {
         traced.add(i)
@@ -179,6 +180,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     coverage(position(id),b,false,focus)
     if(layers.forge||print||focus) drawForgeZones(ctx,position(id),b,false,!!stats.loads[id])
   })
+  if((layers.forge||print) && !moving) drawFields(ctx,stats.fields,cam.angle)
   if(placing) {
     coverage(hover,{kind:tool,rotation},true)
     drawForgeZones(ctx,hover,{kind:tool,rotation},true)
@@ -273,7 +275,7 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
     if (x+width<0 || y+height<0 || x>w || y>h) return
     const f = machines[b.kind], r = recipeById[b.recipe ?? '']
     const core=isCore(b.kind)
-    const resource = core?undefined:items[b.resource ?? r?.outputs[0]?.itemId ?? '']
+    const resource = core||r?.projector?undefined:items[b.resource ?? r?.outputs[0]?.itemId ?? '']
     const missing=stats.nodeIssues[id]?.some(issue=>issue.kind==='missingOutput')
     const offline=stats.depot.disconnected.has(id)
     const invalid=!withinBuildingBounds(plot,p,b) || offline || (!id && (stamp?!!error:!ghost))
@@ -336,6 +338,13 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
         ctx.arc(cx,cy,side*.3,0,Math.PI*2)
         ctx.fill()
       }
+      if(r?.projector) {
+        const poles=forgePoles(b)
+        for(const [i,pole] of poles.entries()) {
+          ctx.fillStyle=fieldColors[pole]
+          ctx.fillRect(-width*.36+i*width*.72/poles.length,-height*.42,width*.72/poles.length-1,Math.max(2,height*.023))
+        }
+      }
       if(id && badge) {
         const products=r?Object.keys(stats.nominal[id].outputs):[b.resource!]
         const active=(r?stats.loads[id]:stats.drawn[id])>0
@@ -357,10 +366,17 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
           ctx.fillText(t('pipeUnpaired'),0,font*.65,textWidth)
         }
         else if (external) ctx.fillText((f.role==='outlet'?'↑ ':'↓ ')+format(stats.drawn[id]??0)+t('min'),0,font*.65,textWidth)
+        else if (r?.projector && id) {
+          const poles=forgePoles(b)
+          const status=stats.projectionIssues.get(id)
+          const output=Object.values(stats.machineRates[id].outputs).reduce((a,b)=>a+b,0)
+          ctx.fillStyle=stats.loads[id]?fieldColors[poles[0]]:'#ffad75'
+          ctx.fillText(poles.map(fieldLetter).join(' / ')+' · '+(status?t('forgeFeed'):
+            stats.loads[id]?'≈ '+format(output)+t('min'):t('noPipeFlow')),0,font*.65,textWidth)
+        }
         else if (r) {
           const output=stats.machineRates[id]?.outputs[r.outputs[0]?.itemId]
-          const projection=stats.projectionIssues.get(id)
-          const label=projection?projectionLabel(projection):layers.output&&output!==undefined?format(output)+t('min'):f.name
+          const label=layers.output&&output!==undefined?format(output)+t('min'):f.name
           const issue=stats.restricted.has(id)?'⊘ ':r.gasEnv && !stats.nominal[id]?.active?'◌ ':missing?'↗ ':stats.backpressure.has(id)?'Ⅱ ':''
           ctx.fillText(issue+(missing?t('noOutlet0'):label+' · '+format((stats.loads[id]??0)*(r.facilitiesPerRun??1)*100)+'%'),0,font*.65,textWidth)
         }
@@ -532,7 +548,9 @@ export function draw(ctx: CanvasRenderingContext2D, cam: Camera, pointer: Point 
   }
 }
 
-export type ParticleMotion = WeakMap<Port,{item:string; time:number; distance:number; spacing:number; stopped:boolean}>
+export function particleMotion(belts=new BeltMotion()) {
+  return {belts,pipes:new WeakMap<Port,{item:string;time:number;distance:number}>()}
+}
 const pipeWidth=.37
 const pipeMasks=new WeakMap<Link[],Path2D>()
 // Items travel on a separate canvas. Cut out the upper level before drawing
@@ -558,8 +576,10 @@ function maskPipes(ctx:CanvasRenderingContext2D,links:Link[]) {
 
 // Each adjacent pair of points is one cell apart, including the two ports.
 // Density (particles/cell) × speed (cells/s) = rate / 60.
-export function drawParticles(ctx:CanvasRenderingContext2D,cam:Camera,timeMs:number,motion?:ParticleMotion,repaint=()=>{}) {
-  const {links,stats,layers,tool}=snapshot()
+export function drawParticles(ctx:CanvasRenderingContext2D,cam:Camera,timeMs:number,motion=particleMotion(),repaint=()=>{}) {
+  const state=snapshot()
+  const {links,stats,layers,tool}=state
+  motion.belts.advance(state,timeMs)
   const scale=CELL*cam.zoom
   ctx.clearRect(0,0,ctx.canvas.clientWidth,ctx.canvas.clientHeight)
   ctx.save()
@@ -574,47 +594,58 @@ export function drawParticles(ctx:CanvasRenderingContext2D,cam:Camera,timeMs:num
       hasBeltItems=false
     }
     if(!layers[from.mode]||!layers.motion) return
-    const {item,backedUp,converted}=stats.constraints[i]
-    const belt=from.mode==='belt'
-    const rate=stats.flow[i]/60
-    const last=motion?.get(from)
-    const previous=last?.item===item?last:undefined
-    // Keep only items that were on this belt before it stopped. A new,
-    // empty line or a different material must not inherit that inventory.
-    if(!item || (!rate && (!belt || !previous || !backedUp))) {
-      motion?.delete(from)
-      return
-    }
-    const density=Math.min(belt?1.45:3,Math.sqrt(rate))
-    const length=cells.length+Number(!!to.id)
-    // Integrate elapsed time at the current speed. Changing a preset must not
-    // retroactively apply the new rate to the entire lifetime of the line.
-    const elapsed=previous?.stopped?0:(timeMs-(previous?.time??0))/1000
-    const spacing=rate?1/density:previous!.spacing
-    const distance=((previous?.distance??0)+elapsed*rate*spacing)%spacing
-    motion?.set(from,{item,time:timeMs,distance,spacing,stopped:!rate})
-    const image=belt?bitmap(items[item].iconUrl,repaint):undefined
-    if(belt && !image) return
-    ctx.fillStyle=belt?'#101418ed':items[item].color
-    const margin=belt ? .32 : .28
-    const fraction=stats.changes[i]===undefined?1:stats.changes[i]/(stats.flow[i]||1)
-    for(let d=distance;d<length-margin;d+=spacing) {
-      if(d<margin) continue
+    function point(d:number) {
       const j=Math.floor(d), t=d-j
       const a=cells[j-1]??from, b=cells[j]??to
       const x=a.x+(b.x-a.x)*t, y=a.y+(b.y-a.y)*t
       const {x:px,y:py}=screen(cam,{x:x+.5,y:y+.5})
-      if(px < -scale || px>ctx.canvas.clientWidth+scale || py < -scale || py>ctx.canvas.clientHeight+scale) continue
-      ctx.beginPath()
-      ctx.arc(x,y,belt ? .32 : .115,0,2*Math.PI)
-      ctx.fill()
-      if(image) {
+      if(px < -scale || px>ctx.canvas.clientWidth+scale || py < -scale || py>ctx.canvas.clientHeight+scale) return
+      return {x,y}
+    }
+    if(from.mode==='belt') {
+      motion.belts.visit(from,(item,d,flash)=>{
+        const p=point(d)
+        if(!p) return
+        const image=bitmap(items[item].iconUrl,repaint)
+        if(!image) return
         hasBeltItems=true
-        const serial=Math.round((d-distance)/spacing)
-        const changed=converted && d>=converted.index+1 && Math.floor((serial+1)*fraction)>Math.floor(serial*fraction)
-        drawIcon(ctx,changed?bitmap(items[converted.product].iconUrl,repaint)??image:image,x,y,.6)
-      }
-      else ctx.stroke()
+        ctx.fillStyle='#101418ed'
+        ctx.beginPath()
+        ctx.arc(p.x,p.y,.32,0,2*Math.PI)
+        ctx.fill()
+        if(flash) {
+          ctx.save()
+          ctx.globalAlpha=flash
+          ctx.strokeStyle='#fff9bb'
+          ctx.lineWidth=.07
+          ctx.stroke()
+          ctx.restore()
+        }
+        drawIcon(ctx,image,p.x,p.y,.6)
+      })
+      return
+    }
+    const {item}=stats.constraints[i]
+    const rate=stats.flow[i]/60
+    if(!item || !rate) {
+      motion.pipes.delete(from)
+      return
+    }
+    const last=motion.pipes.get(from)
+    const previous=last?.item===item?last:undefined
+    const elapsed=(timeMs-(previous?.time??0))/1000
+    const spacing=1/Math.min(3,Math.sqrt(rate))
+    const distance=((previous?.distance??0)+elapsed*rate*spacing)%spacing
+    motion.pipes.set(from,{item,time:timeMs,distance})
+    ctx.fillStyle=items[item].color
+    for(let d=distance;d<cells.length+Number(!!to.id)-.28;d+=spacing) {
+      if(d<.28) continue
+      const p=point(d)
+      if(!p) continue
+      ctx.beginPath()
+      ctx.arc(p.x,p.y,.115,0,2*Math.PI)
+      ctx.fill()
+      ctx.stroke()
     }
   })
   ctx.restore()

@@ -1,6 +1,5 @@
 import { language, t } from '../i18n'
-import { gasName, isGridIndependent, isCore, items, machines, recipeById, type Recipe } from '../data/database'
-import type { ProjectionIssue } from './projections'
+import { gasName, isGridIndependent, isCore, items, machines, recipeById } from '../data/database'
 import { laneKey, outletName, type Link, type Port } from '../network'
 import { format, simulate } from '../simulation'
 import { depotLimit, limitNames, type Technology } from '../technology'
@@ -29,11 +28,8 @@ export type Mark = {
 }
 export const edgeId = (i:number) => 'edge:'+i
 export const fluidWarning=(connected:boolean)=>t(connected?'noPipeFlow':'noWaterGasConnection')
-export const projectionLabel=(issue:ProjectionIssue)=>t(issue==='overlap'?'forgeOverlap':'forgeFeed')
-export function projectionHint(recipe:Recipe,issue:ProjectionIssue) {
-  const feeds=new Set(recipe.inputs.filter(f=>items[f.itemId].phase==='solid').map(f=>items[f.itemId].name))
-  return t(issue==='overlap'?'forgeOverlapHint':'forgeFeedHint')
-    .replace('{count}',String(recipe.facilitiesPerRun??1)).replace('{items}',[...feeds].join(', '))
+export function projectionHint() {
+  return t('forgeFeedHint').replace('{items}',[items.item_copper_nugget.name,items.item_xiranite_powder.name].join(', '))
 }
 export function fluidDetail({item,connected}:{item:string;connected:boolean}) {
   return items[item].name+(connected?(' '+t('pipeFlowStopped0Min')):(' '+t('connectAPipeCarryingThisResource')))
@@ -164,7 +160,7 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
       installed++
     }
     for(const m of r?.outputs.slice(1)??[]) if(items[m.itemId].phase!=='solid') byproducts.add(m.itemId)
-    marks.set(id,{load,item:b.resource??r?.outputs[0]?.itemId??r?.inputs[0]?.itemId,findings:[]})
+    marks.set(id,{load,item:r?.projector?Object.keys(n?.outputs??{})[0]:b.resource??r?.outputs[0]?.itemId??r?.inputs[0]?.itemId,findings:[]})
     if(!withinBuildingBounds(plot,position(id),b)) reportOutside(id)
     if(stats.depot.disconnected.has(id)) hit(id,t('depotDisconnected'),t('connectTheObjectToAnActive'),{critical:true})
     else if(!stats.covered.has(id)) hit(id,t('noPower'),t('placeAnElectricPylonCloserTo'),{critical:true})
@@ -225,10 +221,13 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
     const kind=buildings.get(to.id)!.kind
     const dest=isCore(kind)?'sink':machines[kind].role
     if(dest==='sink') {
-      sum(projected,item,potential)
-      actual[item]??=0
-    } else if(dest==='machine' && !stats.nominal[to.id]?.inputs[item]) {
-      hit(target,t('wrongInput'),(t('recipeDoesNotAccept')+' ')+items[item].name+'.',{item,critical:true})
+      for(const [product,amount] of Object.entries(plan.streams[i].received)) {
+        sum(projected,product,amount)
+        actual[product]??=0
+      }
+    } else if(dest==='machine') {
+      const refused=c.results.find(m=>!stats.nominal[to.id]?.inputs[m])
+      if(refused) hit(target,t('wrongInput'),(t('recipeDoesNotAccept')+' ')+items[refused].name+'.',{item:refused,critical:true})
     }
     if(halted || (!c.bottleneck && potential<=c.max+EPS)) return
     const resource=items[item].name
@@ -317,8 +316,8 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
     const recipe=recipeById[b.recipe??'']
     if(recipe?.projector) {
       const issue=stats.projectionIssues.get(id)
-      if(issue) hit(id,projectionLabel(issue),projectionHint(recipe,issue),{critical:true})
-      else if(!stats.loads[id]) hit(id,t('inputShortage'),t('forgeStoppedHint'),{critical:true})
+      if(issue) hit(id,t('forgeFeed'),projectionHint(),{critical:true})
+      else if(!stats.loads[id] && !stats.missingFluids.has(id)) hit(id,t('inputShortage'),t('forgeStoppedHint'),{critical:true})
       continue
     }
     const load=stats.loads[id]??0
@@ -339,7 +338,7 @@ export function analyze(buildings:Map<string,Building>, links:Link[], tech:Techn
     }
     for(const [item,rate] of Object.entries(n.inputs)) {
       if(stats.missingFluids.get(id)?.some(v=>v.item===item)) continue
-      const ports=ins.filter(i=>(stats.constraints[i].converted?.product??stats.constraints[i].item)===item)
+      const ports=ins.filter(i=>stats.constraints[i].results.includes(item))
       const received=stats.machineRates[id].inputs[item]??0
       if(ports.some(i=>stats.constraints[i].spare) || (ports.length && (issues.length || explained(ports)))) continue
       hit(id,t('inputShortage'),items[item].name+(' '+t('receiving')+' ')+format(received)+(t('minRequires')+' ')+

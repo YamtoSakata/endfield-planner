@@ -41,7 +41,14 @@ export function Planning() {
       <button className="planning-open" disabled={rate===''||Number(rate)<0} onClick={()=>setShow(!show)}>{show?(ru?'Свернуть':'Collapse'):(ru?'Рассчитать':'Calculate')}</button>
       {result && ('error' in result?<p>{result.error==='unbounded'?(ru?'Нет верхней границы. Укажите цель.':'Unbounded. Set a target.'):(ru?'Нет доступной цепочки':'No feasible route')}</p>:<>
         <h3>{format(result.rate)}/min · {result.kw} kW · {ru?'ленты / трубы':'belts / pipes'}　{result.belt} / {result.pipe}</h3>
-        <p>{ru?'Оценка без трассировки, сбыта избытков и обслуживания газовых зон. Нажмите на продукт, чтобы раскрыть цепочку.':'Estimate excludes routing, surplus disposal and gas zones. Expand a product to trace its dependencies.'}</p>
+        <p>{ru?'Оценка без трассировки и сбыта избытков. Нажмите на продукт, чтобы раскрыть цепочку.':'Estimate excludes routing and surplus disposal. Expand a product to trace its dependencies.'}</p>
+        {result.lines.some(l=>l.r?.projector) && <p>{ru
+          ?'Кузницы рассчитаны на отдельные поля с возвратом сырья. Выпуск зависит от заполнения всех 25 клеток.'
+          :'Separate fields with feed recirculation. Throughput depends on occupancy of all 25 tiles.'}</p>}
+        {result.extraEluate>0 && <p>{ru?'Из лишних стоков можно получить элюат':'Extra eluate from spare sewage'} · {format(result.extraEluate)}/min</p>}
+        {result.lines.filter(l=>l.r?.environment).map(l=>
+          <p key={l.id}>{l.count} × {l.m.name} · {items[l.inputs[0].item].name} {format(l.inputs[0].rate)}/min
+            <br/>{ru?'До 4 станков на зону 13×13':'Up to 4 machines per 13×13 zone'}</p>)}
         {function branch(id:string,seen:string[],depth:number):React.ReactNode {
           if(depth>12||seen.includes(id)) return <small>↩ {items[id].name}</small>
           if(expanded.has(id)) return <small>↩ {items[id].name}</small>

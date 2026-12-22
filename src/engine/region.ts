@@ -1,5 +1,6 @@
 import data from '../data/regions.json'
 import { allowsOutside, machines } from '../data/database'
+import { forgePoles, isForge } from './projections'
 import type { Building } from '../types'
 
 export const {nodes,regions}=data
@@ -59,12 +60,17 @@ export function limits(r:Rules) {
   locked.add('liquid_clean_gate_1')
   return {locked,recipes,max}
 }
+export function forgeModes(r?:Rules) {
+  const enabled=(mode:string)=>!r?.enabled || r.unlocked.includes('tech_jinlong_4_magic_spwaner_1_'+mode)
+  return {turbid:enabled('hui'),equilibrium:enabled('heng')}
+}
 export function blocked(buildings:Map<string,Building>,r?:Rules) {
   const ids=new Set<string>()
   if(!r?.enabled) return ids
   const {locked,recipes,max}=limits(r)
+  const {turbid}=forgeModes(r)
   for(const [id,b] of buildings) {
-    if(locked.has(b.kind)|| (b.recipe&&recipes.has(b.recipe)) ||
+    if(locked.has(b.kind)|| (isForge(b.kind)?!turbid && forgePoles(b).includes('T'):b.recipe&&recipes.has(b.recipe)) ||
       (b.kind in max && --max[b.kind]<0)) ids.add(id)
   }
   return ids

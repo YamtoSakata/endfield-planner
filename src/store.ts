@@ -385,7 +385,7 @@ export function configureOutlet(port:Port,resource?:string) {
   else delete portResources[outletKey(socket)]
   update({buildings:new Map(state.buildings).set(port.id,{...b,portResources})})
 }
-export function configure(change: Partial<Pick<Building,'recipe'|'resource'|'rotation'>>) {
+export function configure(change: Partial<Pick<Building,'recipe'|'resource'|'rotation'|'poles'|'filters'>>) {
   const {buildings,selected} = state
   const item = buildings.get(selected)
   if (!item || (isCore(item.kind) && 'recipe' in change)) return

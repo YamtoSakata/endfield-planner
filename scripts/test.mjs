@@ -1,4 +1,6 @@
 import {testUpdate} from './update-test.mjs'
+import {testForges} from './forge-test.mjs'
+import {testPlanner} from './planner-test.mjs'
 import assert from 'node:assert/strict'
 import {createServer} from 'vite'
 import {testSolver} from './solver-test.mjs'
@@ -16,6 +18,8 @@ import {testPipelines} from './pipelines-test.mjs'
 const server = await createServer({server:{middlewareMode:true,hmr:false}})
 try {
   await testUpdate(server)
+  await testForges(server)
+  await testPlanner(server)
   await testSolver(server)
   await testAnalysis(server)
   await testCore(server)
@@ -454,7 +458,7 @@ try {
   editor.connect({x:26.9,y:1.5})
   editor.connect({x:32.1,y:1.5})
   assert.deepEqual(state().stats.flow,[30,30,60])
-  const {drawParticles}=await server.ssrLoadModule('/src/canvas/draw.ts')
+  const {drawParticles,particleMotion}=await server.ssrLoadModule('/src/canvas/draw.ts')
   function sample(time,motion) {
     const points=[]
     const noop=()=>{}
@@ -465,7 +469,7 @@ try {
   const initial=sample(0)
   assert.equal(initial.length,5)
   assert.ok(Math.abs(sample(100)[0].x-initial[0].x-.1)<1e-8)
-  const motion=new WeakMap()
+  const motion=particleMotion()
   const before=sample(1500,motion)
   editor.selectLine(state().links[2])
   editor.settings({limit:15})
@@ -508,12 +512,16 @@ try {
     editor.customize('belt',60)
     for(const limit of [60,30,15]) {
       editor.settings({limit})
-      const first=sampleBelt(0)
-      const density=1/(first[1]-first[0])
-      const speed=(sampleBelt(100)[0]-first[0])/.1
+      const active=particleMotion()
+      sampleBelt(0,active)
+      const first=sampleBelt(8000,active)
+      const density=1/(first[0]-first[1])
+      const speed=(sampleBelt(8100,active)[0]-first[0])/.1
+      assert.ok(Math.abs(speed-1)<1e-8)
       assert.ok(Math.abs(density*speed*60-limit)<1e-8)
     }
-    const moving=new WeakMap()
+    const moving=particleMotion()
+    sampleBelt(0,moving)
     const last=sampleBelt(1200,moving)
     assert.ok(last.length>0)
     editor.customize('pac',0)

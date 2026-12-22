@@ -150,6 +150,7 @@ machines.pylon.footprint={width:4,depth:4}
 const fieldEquipment=new Set(['pylon','miner_1','miner_2','miner_3','pump_1','pump_2','gas_pump_1'])
 export const allowsOutside=(kind:string)=>fieldEquipment.has(kind)||!!machines[kind]?.pipeDepot
 export const isGridIndependent=(kind:string)=>isBeltDepot(kind)||kind==='depot_port'||kind==='depot_section'||
+  kind==='magic_spawner_1'||kind==='magic_spawner_2'||kind==='vaporizer_1'||kind==='gas_pump_1'||
   kind==='miner_1'||!!machines[kind].pipeDepot||machines[kind].role==='belt'
 
 export function availableItems(kind:string) {

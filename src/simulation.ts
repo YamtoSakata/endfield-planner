@@ -1,5 +1,5 @@
 import { gateLines } from './engine/gates'
-import { blocked, type Rules } from './engine/region'
+import { blocked, forgeModes, type Rules } from './engine/region'
 import { powered } from './engine/coverage'
 import { language } from './i18n'
 import { solveFactory } from './engine/solver'
@@ -18,7 +18,7 @@ export function simulate(buildings:Map<string,Building>, links:Link[]=[], tech:T
   const depot=depotNetwork(buildings,plot)
   const pylons=all.filter(([,b])=>b.kind==='pylon').map(([id])=>position(id))
   const covered=new Set(all.filter(([id,b])=>{
-    if(isGridIndependent(b.kind)) return true
+    if(isGridIndependent(b.kind)) return withinBuildingBounds(plot,position(id),b)
     return withinBuildingBounds(plot,position(id),b) && pylons.some(p=>powered(p,id,b))
   }).map(([id])=>id))
   const restricted=blocked(buildings,rules)
@@ -27,7 +27,7 @@ export function simulate(buildings:Map<string,Building>, links:Link[]=[], tech:T
   const demand=active.reduce((s,[,b])=>s+machines[b.kind].powerConsumption,0)
   const generation=active.reduce((sum,[,b])=>sum+(b.kind==='pac'?tech.pac:b.kind==='sub_pac'?tech.subPac:0),0)
   const gates=gateLines(plot,links,rules)
-  const solved=solveFactory(buildings,links,tech,enabled,generation,demand,rules?.enabled?rules.caps:undefined,gates)
+  const solved=solveFactory(buildings,links,tech,enabled,generation,demand,rules?.enabled?rules.caps:undefined,gates,forgeModes(rules).equilibrium)
   const sewage=[...gates].reduce((sum,i)=>sum+solved.flow[i],0)
   const eluate=rules?.gates===4?sewage/30:0
   if(eluate) solved.exports.refinery={item_liquid_xiranite_poly:eluate}

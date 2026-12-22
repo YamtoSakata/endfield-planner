@@ -45,7 +45,7 @@ export function drawExternalLinks(ctx:CanvasRenderingContext2D,cam:Camera,plot:P
 }
 
 export { forgeZones } from '../engine/projections'
-import { forgeZones } from '../engine/projections'
+import { fieldColors, fieldLetter, forgePoles, forgeZones, type Field } from '../engine/projections'
 
 // Grid coordinates. The second projection turns with the first one.
 export function drawForgeZones(ctx:CanvasRenderingContext2D,p:Point,b:Building,preview=false,active=false) {
@@ -54,9 +54,10 @@ export function drawForgeZones(ctx:CanvasRenderingContext2D,p:Point,b:Building,p
     ctx.translate(x+w/2,y+h/2)
     ctx.rotate(Math.atan2(dir.y,dir.x))
     ctx.translate(-w/2,-h/2)
-    const color=active?'#51e69d':i?'#b8a2ff':'#ffe180'
+    const color=fieldColors[forgePoles(b)[i]]
+    if(!active && !preview) ctx.globalAlpha=.48
     const light=ctx.createLinearGradient(0,0,w,0)
-    light.addColorStop(0,color+(preview?'77':'55'))
+    light.addColorStop(0,color+(preview?'77':active?'66':'33'))
     light.addColorStop(1,color+'12')
     ctx.fillStyle=light
     ctx.fillRect(0,0,w,h)
@@ -79,6 +80,33 @@ export function drawForgeZones(ctx:CanvasRenderingContext2D,p:Point,b:Building,p
     ctx.stroke()
     ctx.restore()
   })
+}
+
+// Resolve the overlap per tile so partially shared fields retain their edges.
+export function drawFields(ctx:CanvasRenderingContext2D,fields:Map<string,Field>,angle:number) {
+  const visited=new Set<string>()
+  for(const [id,f] of fields) {
+    const [x,y]=id.split(',').map(Number)
+    const color=fieldColors[f.kind]
+    if(f.ids.length>1) {
+      ctx.fillStyle=color+'60'
+      ctx.fillRect(x,y,1,1)
+    }
+    const group=f.ids.join('/')+f.kind+f.tier
+    if(visited.has(group)) continue
+    visited.add(group)
+    ctx.save()
+    ctx.translate(x+.5,y+.5)
+    ctx.rotate(-angle*Math.PI/180)
+    ctx.fillStyle='#14171cef'
+    ctx.fillRect(-.46,-.3,.92,.6)
+    ctx.font='bold .32px "Segoe UI",sans-serif'
+    ctx.textAlign='center'
+    ctx.textBaseline='middle'
+    ctx.fillStyle=color
+    ctx.fillText(fieldLetter(f.kind)+' T'+f.tier,0,0,.84)
+    ctx.restore()
+  }
 }
 
 export function drawPerimeter(ctx:CanvasRenderingContext2D,x:number,y:number,extent:number) {

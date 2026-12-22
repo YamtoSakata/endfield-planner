@@ -1,4 +1,5 @@
 import { t } from '../i18n'
+import { liveBelts } from '../engine/belts'
 import {isLine, lineAt, ports} from '../network'
 import {isCore, machines} from '../data/database'
 import { pipeHandle } from '../pipelines'
@@ -11,7 +12,7 @@ import { copyGroup, deleteGroup, moveGroup, pasteGroup, placeGroup, selectBox, t
 import { targetCenter } from './analysis'
 import type { Finding } from '../engine/analysis'
 import { CELL, at, key, position, size, type Point } from '../types'
-import { draw, drawParticles, type ParticleMotion } from './draw'
+import { draw, drawParticles, particleMotion } from './draw'
 import { drawFluidWarnings } from './indicators'
 
 export function Editor() {
@@ -49,7 +50,7 @@ export function Editor() {
     let hudBottom=0
     const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
     let flight=0
-    const motion:ParticleMotion = new WeakMap()
+    const motion=particleMotion(liveBelts)
     function animate(time:number) {
       clearTimeout(blink)
       animation=0

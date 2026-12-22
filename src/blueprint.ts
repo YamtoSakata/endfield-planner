@@ -65,6 +65,12 @@ export function validGraph(buildings:Blueprint['buildings'],links:Link[]) {
     }
     if(b.recipe!==undefined && (typeof b.recipe!=='string' || recipeById[b.recipe]?.facilityId!==b.kind)) return false
     if(b.autoRecipe!==undefined && typeof b.autoRecipe!=='boolean') return false
+    if(b.poles!==undefined && (!Array.isArray(b.poles) || !b.poles.length ||
+      b.poles.length!==(b.kind==='magic_spawner_1'?1:b.kind==='magic_spawner_2'?2:0) ||
+      b.poles.some(p=>p!=='L' && p!=='T'))) return false
+    if(b.filters!==undefined && (b.kind!=='splitter' || !b.filters || typeof b.filters!=='object' ||
+      Array.isArray(b.filters) || Object.entries(b.filters).some(([side,item])=>
+        !['0','1','3'].includes(side) || typeof item!=='string' || items[item]?.phase!=='solid'))) return false
   }
   function socket(p:Port,out:boolean,tip?:Point) {
     if(p.id==='') return !!tip && cell(p) && key(tip)===key(p) && p.out===out && isLine(p.mode)

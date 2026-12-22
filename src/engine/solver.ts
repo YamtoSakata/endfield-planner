@@ -1,4 +1,5 @@
-import { projections } from './projections'
+import { beltFilter } from '../ports'
+import { exposure, family, forgeRecipe, fuel, fuelRate, isForge, projections, resolveForgeSettings, type Exposure } from './projections'
 import { solve, type Constraint } from 'yalps'
 import { isGridIndependent, isCore, items, machines, recipeById, type Flow, type Recipe } from '../data/database'
 import { laneKey, outletResource, type Link, type Port } from '../network'
@@ -28,7 +29,10 @@ type Edge = {
   cap: ReturnType<typeof capacity>
   materials: Set<string>
   gate?:boolean
-  converted?: ReturnType<ReturnType<typeof projections<Node>>['project']>
+  hits: Exposure[]
+  yields: Map<string,Rates>
+  results: Set<string>
+  speed:number
   item?: string
 }
 const EPS = 1e-7
@@ -66,10 +70,9 @@ function graph(buildings: Map<string,Building>, links: Link[], tech: Technology,
   }
   for (const [id,building] of buildings) {
     if(isCore(building.kind) || machines[building.kind].pipeDepot) continue
-    const recipe = recipeById[building.recipe ?? '']
-    const inputs = totals(recipe?.inputs ?? [])
+    const recipe = isForge(building.kind)?forgeRecipe(building):recipeById[building.recipe ?? '']
+    const inputs:Rates = recipe?.projector?{[fuel]:fuelRate}:totals(recipe?.inputs ?? [])
     const sustain = machines[building.kind].sustain
-    if(recipe?.projector) for(const key in inputs) if(key!==recipe.projector.fuel.itemId) delete inputs[key]
     if (recipe && sustain) add(inputs, sustain.itemId, sustain.ratePerMinute)
     if (recipe && active.has(id)) add(counts, recipe.id, 1)
     // The two axes of a bridge have independent material and balance equations.
@@ -81,10 +84,7 @@ function graph(buildings: Map<string,Building>, links: Link[], tech: Technology,
   for (const n of nodes.values()) {
     if (!n.recipe || !n.active) continue
     const count = counts[n.recipe.id]
-    if(n.recipe.projector) {
-      n.maxLoad=1/(n.recipe.facilitiesPerRun??1)
-      continue
-    }
+    if(n.recipe.projector) continue
     n.maxLoad = Math.floor(count / (n.recipe.facilitiesPerRun ?? 1)) / count
   }
   // Keep open edges in the results, but never connect unrelated cut ends
@@ -99,15 +99,23 @@ function graph(buildings: Map<string,Building>, links: Link[], tech: Technology,
     const to = link.to.id && !link.reserve ? lane(link.to) : end
     if (from.id) from.outgoing.push(index)
     if (to.id) to.incoming.push(index)
-    return {index, from, to, link, cap:capacity(link, buildings, tech), materials:new Set()}
+    return {index, from, to, link, cap:capacity(link, buildings, tech), materials:new Set(),hits:[],yields:new Map(),results:new Set(),speed:tech.belt}
   })
   return {nodes:[...nodes.values()], edges, partners}
 }
 
 // Trace product types independently of numeric flow. A blocked merger must still
 // report a conflict, and an unrelated branch before the merger can keep working.
-function assignMaterials(nodes: Node[], edges: Edge[]) {
-  const {project,issues}=projections(nodes)
+function assignMaterials(nodes: Node[], edges: Edge[],running=new Set<string>(),equilibrium=true) {
+  const projection=projections(nodes,running,equilibrium)
+  const {fields,issues}=projection
+  for(const edge of edges) {
+    edge.materials.clear()
+    edge.results.clear()
+    edge.yields.clear()
+    edge.hits=[]
+    edge.item=undefined
+  }
   function downstream(start: number) {
     const seen = new Set([start])
     for (const i of seen) {
@@ -133,21 +141,39 @@ function assignMaterials(nodes: Node[], edges: Edge[]) {
       const item = choices.find(id => !used.has(id)) ?? choices[0]
       if (!item) continue
       used.add(item)
-      const pending=new Map([[start,item]])
+      const pending:[number,string][]=[[start,item]]
       for(const [i,input] of pending) {
         const edge=edges[i]
+        if(edge.materials.has(input)) continue
         edge.materials.add(input)
-        if(edge.link.from.mode==='belt') edge.converted=project(edge.link.cells,input,edge.to.inputs)
-        if(role(edge.to)==='belt') for(const j of edge.to.outgoing)
-          if(path.has(j)&&!pending.has(j)) pending.set(j,edge.converted?.product??input)
+        const yields:Rates={}
+        const hits=fields.size && edge.link.from.mode==='belt'
+          ? exposure(role(edge.to)==='belt'?[...edge.link.cells,edge.link.to]:edge.link.cells,fields,input,edge.speed):[]
+        let unchanged=1
+        for(const hit of hits) {
+          unchanged-=hit.fraction
+          add(yields,hit.product,hit.fraction)
+          if(edge.to.id) for(const id of hit.field.ids) issues.delete(id)
+        }
+        if(unchanged>EPS) yields[input]=unchanged
+        if(hits.length) edge.hits=hits
+        edge.yields.set(input,yields)
+        for(const result of Object.keys(yields)) {
+          edge.results.add(result)
+          if(role(edge.to)!=='belt') continue
+          const next=edge.to.outgoing.filter(j=>path.has(j))
+          const filter=(j:number)=>beltFilter(edge.to.building,edges[j].link.from)
+          const matches=next.filter(j=>filter(j)===result)
+          for(const j of matches.length?matches:next.filter(j=>!filter(j))) pending.push([j,result])
+        }
       }
     }
   }
-  for (const e of edges) if (e.materials.size === 1) {
-    e.item = [...e.materials][0]
-    if(e.converted && e.to.id) for(const n of e.converted.participants) issues.delete(n.id)
+  for(const e of edges) {
+    const [item]=e.materials
+    if(e.materials.size===1 || (family.has(item) && [...e.materials].every(m=>family.get(m)===family.get(item)))) e.item=item
   }
-  return issues
+  return projection
 }
 
 export function compatibleRecipes(kind:string, supplied:Set<string>,excluded?:Set<string>) {
@@ -168,8 +194,9 @@ export function compatibleRecipes(kind:string, supplied:Set<string>,excluded?:Se
 // detached cycle cannot keep itself configured using yesterday's outputs.
 export function autoRecipes(buildings:Map<string,Building>, links:Link[],excluded?:Set<string>) {
   const result=new Map(buildings)
+  resolveForgeSettings(result)
   const automatic:string[]=[]
-  for(const [id,b] of buildings) {
+  for(const [id,b] of result) {
     if(!machines[b.kind].recipes.length || (b.recipe && !b.autoRecipe)) continue
     automatic.push(id)
     if(b.recipe) result.set(id,{...b,recipe:undefined,autoRecipe:undefined})
@@ -179,13 +206,15 @@ export function autoRecipes(buildings:Map<string,Building>, links:Link[],exclude
   // A pass advances at least one stage in an acyclic chain. Feedback through
   // a mixed merger can oscillate, so leave unstable choices to manual control.
   for(let pass=0;pass<=2*automatic.length;pass++) {
-    const {nodes,edges}=graph(result,links,presets.II,new Set())
+    const {nodes,edges}=graph(result,links,presets.II,new Set(result.keys()))
     assignMaterials(nodes,edges)
+    const suppliedForges=nodes.filter(n=>n.recipe?.projector && n.incoming.some(i=>edges[i].item===fuel))
+    if(suppliedForges.length) assignMaterials(nodes,edges,new Set(suppliedForges.map(n=>n.id)))
     const changes=new Map<string,string|undefined>()
     for(const n of nodes) {
       const b=n.building
       if(!machines[b.kind].recipes.length || (b.recipe && !b.autoRecipe)) continue
-      const supplied=new Set(n.incoming.map(i=>edges[i].converted?.product??edges[i].item).filter(i=>i!==undefined))
+      const supplied=new Set(n.incoming.flatMap(i=>edges[i].item?[...edges[i].results]:[]))
       const recipe=compatibleRecipes(b.kind,supplied,excluded)[0]?.id
       if(recipe!==b.recipe) changes.set(n.id,recipe)
     }
@@ -205,14 +234,14 @@ export function autoRecipes(buildings:Map<string,Building>, links:Link[],exclude
 function accepts(e: Edge) {
   if(e.gate) return e.item==='item_liquid_sewage' && e.from.active
   return !!e.item && e.from.active && e.to.active && e.link.from.mode === e.link.to.mode &&
-    (role(e.to) === 'sink' || role(e.to) === 'belt' || !!e.to.inputs[e.converted?.product??e.item])
+    (role(e.to) === 'sink' || role(e.to) === 'belt' || [...e.results].every(m=>!!e.to.inputs[m]))
 }
 
 // Each material has its own balance. Unused duplicate sockets are optional,
 // but an empty group for a required product forces utilization to zero.
 function balances(n: Node, edges: Edge[]) {
   const groups = (rates: Rates, indices: number[]) => Object.entries(rates).map(([item,rate]) =>
-    ({item,rate,ports:indices.filter(i => (indices===n.incoming?edges[i].converted?.product??edges[i].item:edges[i].item) === item)}))
+    ({item,rate,ports:indices.filter(i => indices===n.incoming?edges[i].results.has(item):edges[i].item===item)}))
   return [...groups(n.inputs,n.incoming), ...groups(n.outputs,n.outgoing)]
 }
 
@@ -349,9 +378,9 @@ function mergerOffers(nodes:Node[], edges:Edge[], cyclic:Set<number>) {
   return offer
 }
 
-type Projection = { flow:number[]; loads:Rates }
+type Projection = { flow:number[]; loads:Rates; streams:{received:Rates}[] }
 
-function optimize(nodes: Node[], edges: Edge[], plan?:Projection) {
+function optimize(nodes: Node[], edges: Edge[], plan?:Projection, poweredForges?:Set<string>) {
   const {upper,groups,iterations} = settleBounds(nodes,edges)
   const cyclic = cycleEdges(nodes,edges)
   const variables: Record<string,Rates> = {}
@@ -366,6 +395,32 @@ function optimize(nodes: Node[], edges: Edge[], plan?:Projection) {
   }
   // In the manual, lift transport limits but keep connectivity, material
   // assignment and conservation. Prefer paths that need fewer upgrades.
+  // A junction can carry both a raw material and its processed forms.
+  // Keep the existing single variable for ordinary lines.
+  type Terms=[Rates,number][]
+  const portions=edges.map(e=>{
+    const parts=new Map<string,Rates>()
+    if(!e.item) return parts
+    if(e.materials.size===1) parts.set(e.item,flow[e.index])
+    else {
+      const terms:Terms=[[flow[e.index],-1]]
+      for(const m of e.materials) {
+        const part=variables['part'+e.index+m]={}
+        parts.set(m,part)
+        terms.push([part,1])
+      }
+      bound({equal:0},terms)
+    }
+    return parts
+  })
+  function received(i:number,item:string):Terms {
+    const terms:Terms=[]
+    for(const [feed,v] of portions[i]) {
+      const share=edges[i].yields.get(feed)?.[item]
+      if(share) terms.push([v,share])
+    }
+    return terms
+  }
   const products = new Set(plan ? nodes.flatMap(n=>Object.keys(n.outputs)) : [])
   const deliveries = new Map<string,number[]>(), withdrawals = new Map<string,number[]>()
   function collect(groups:Map<string,number[]>,item:string,index:number) {
@@ -382,12 +437,12 @@ function optimize(nodes: Node[], edges: Edge[], plan?:Projection) {
     flow[index].travel = -1
     if (to.active && role(to) === 'sink') flow[index].delivery = 1
     if (!plan || !item) continue
-    if (to.active && role(to)==='sink') collect(deliveries,edges[index].converted?.product??item,index)
+    if (to.active && role(to)==='sink') for(const product of edges[index].results) collect(deliveries,product,index)
     if (role(from)==='source') collect(withdrawals,item,index)
   }
   if (plan) for (const [item,indices] of deliveries) {
-    const shipped=indices.reduce((s,i)=>s+plan.flow[i],0)
-    const terms:[Rates,number][] = indices.map(i=>[flow[i],1])
+    const shipped=indices.reduce((s,i)=>s+(plan.streams[i].received[item]??0),0)
+    const terms=indices.flatMap(i=>received(i,item))
     bound({min:shipped},terms)
     // Keep existing net products, including items also pulled from storage.
     // A depot-to-depot transfer cannot increase the production objective.
@@ -396,14 +451,19 @@ function optimize(nodes: Node[], edges: Edge[], plan?:Projection) {
     const net=shipped-sources.reduce((s,i)=>s+plan.flow[i],0)
     for (const i of sources) terms.push([flow[i],-1])
     if (net>EPS) bound({min:net},terms)
-    for (const [v,k] of terms) v.production=k
+    for (const [v,k] of terms) add(v,'production',k)
   }
   for (const n of nodes) {
     if (role(n) === 'belt') {
-      const terms: [Rates,number][] = []
-      for (const i of n.incoming) terms.push([flow[i],1])
-      for (const i of n.outgoing) terms.push([flow[i],-1])
-      if (terms.length) bound({equal:0},terms)
+      const materials=new Set(n.incoming.flatMap(i=>[...edges[i].results]))
+      for(const item of materials) {
+        const terms=n.incoming.flatMap(i=>received(i,item))
+        for(const i of n.outgoing) {
+          const part=portions[i].get(item)
+          if(part) terms.push([part,-1])
+        }
+        if(terms.length) bound({equal:0},terms)
+      }
     } else if (role(n) === 'source') {
       const cap = machines[n.building.kind].capacity
       if (cap) {
@@ -415,21 +475,24 @@ function optimize(nodes: Node[], edges: Edge[], plan?:Projection) {
       const load: Rates = {}
       variables['load'+n.id] = load
       jobs.push(n)
-      if (plan && n.maxLoad > 0) {
+      if(n.recipe.projector) {
+        if(poweredForges) bound({equal:Number(poweredForges.has(n.id))},[[load,1]])
+        else load.forges=1
+      } else if (plan && n.maxLoad > 0) {
         // Only installed capacity earns utilization. Extra runs are allowed
         // to balance adjacent stages, then minimized to prevent unlimited
         // expansion. Keep return loops bounded by their installed machines.
         const installed = variables['installed'+n.id] = {utilization:1/n.maxLoad}
         bound({max:n.maxLoad},[[installed,1]])
         bound({max:0},[[installed,1],[load,-1]])
-        if (n.recipe.projector || n.incoming.some(i=>cyclic.has(i)) || n.recipe.powerGeneration || n.recipe.environment)
+        if (n.incoming.some(i=>cyclic.has(i)) || n.recipe.powerGeneration || n.recipe.environment)
           bound({max:n.maxLoad},[[load,1]])
         else load.copies = -1/n.maxLoad
         if (!n.recipe.outputs.length) bound({min:plan.loads[n.id]??0},[[load,1]])
       } else bound({max:n.maxLoad},[[load,1]])
       // One load for every ingredient, product, by-product and catalyst.
-      for (const {ports,rate} of groups.get(n)!) {
-        const terms: [Rates,number][] = ports.map(i => [flow[i],1])
+      for (const {ports,rate,item} of groups.get(n)!) {
+        const terms:Terms=ports.flatMap(i=>edges[i].to===n?received(i,item):[[flow[i],1] as [Rates,number]])
         bound({equal:0},[...terms,[load,-rate]])
       }
       if (!n.recipe.outputs.length) load.delivery = Object.values(n.inputs).reduce((a,b) => a+b,0)
@@ -440,36 +503,10 @@ function optimize(nodes: Node[], edges: Edge[], plan?:Projection) {
     const sources=edges.filter(e=>role(e.from)==='source'&&e.item===item)
     if(sources.length) bound({max},sources.map(e=>[flow[e.index],1]))
   }
-  // Storage accepts both converted and unconverted material on the same belt.
-  // A recipe input remains single-material, so it only takes converted flow.
-  const converted=new Map<number,Rates>()
-  for(const e of edges) if(e.converted && role(e.to)==='sink' && e.to.id) {
-    const v=variables['convert'+e.index]={conversion:1}
-    converted.set(e.index,v)
-    bound({max:0},[[v,1],[flow[e.index],-1]])
-    if(plan) bound({max:e.cap.max},[[flow[e.index],1]])
-  }
-  // A shared projection consumes fuel at each participating forge.
-  // Lanes sharing a group compete for capacity. Other groups run independently.
-  for(const n of jobs) if(n.recipe?.projector) {
-    const channels=new Map<number,[Rates,number][]>()
-    const count=n.recipe.facilitiesPerRun??1
-    for(const e of edges) {
-      const c=e.converted
-      if(!c?.participants.includes(n)) continue
-      const terms=channels.get(c.group)??[]
-      terms.push([converted.get(e.index)??flow[e.index],1/c.rate])
-      channels.set(c.group,terms)
-    }
-    const partners=new Set(edges.flatMap(e=>e.converted?.participants.includes(n)?e.converted.participants:[]))
-    const endpoint=partners.size<=count
-    for(const [group,terms] of channels) {
-      const capacity=endpoint?(n.recipe.chainEndpointLoads?.[group]??(1-(n.recipe.chainEndLoadLoss??0))):1
-      bound({max:0},[...terms,[variables['load'+n.id],-count*capacity]])
-    }
-    if(!channels.size) bound({max:0},[[variables['load'+n.id],1]])
-  }
-  const objectives:string[]=[]
+  // Choose whole forges before balancing branches. A shared gas supply of
+  // 9/min can run one building, never two half-strength projections.
+  const switches=poweredForges?[]:jobs.filter(n=>n.recipe?.projector).map(n=>'load'+n.id)
+  const objectives:string[]=switches.length?['forges']:[]
   function balance(branches:number[],objective:string,weights?:number[]) {
     if(!objectives.includes(objective)) objectives.push(objective)
     // Keep the objective in items/min. Otherwise the LP tolerance on a
@@ -494,17 +531,30 @@ function optimize(nodes: Node[], edges: Edge[], plan?:Projection) {
         if(inputs.length>1) balance(inputs,'merge'+level,offer)
       }
     }
-    for(const {branches,level} of branchGroups(nodes,edges,cyclic,true))
+    for(const {branches,level} of branchGroups(nodes,edges,cyclic,true)) {
       balance(branches,'split'+level)
+      // Within equal branch totals, divide each material fairly as well.
+      // Otherwise the solver could sort a mixed belt with no filter installed.
+      for(const [j,a] of branches.entries()) for(const b of branches.slice(j+1)) {
+        if(portions[a].size<2) continue
+        for(const [item,part] of portions[a]) {
+          const peer=portions[b].get(item)
+          if(!peer) continue
+          const share=variables['portion'+row]={distribution:1}
+          bound({max:0},[[share,1],[part,-1]])
+          bound({max:0},[[share,1],[peer,-1]])
+        }
+      }
+    }
   }
   if (plan) objectives.push('utilization','copies','production','upgrade','travel')
   else objectives.push('delivery','travel')
-  if(converted.size) objectives.splice(-1,0,'conversion')
+  if(edges.some(e=>e.materials.size>1 && e.from.building.kind==='splitter')) objectives.splice(-1,0,'distribution')
   let values = new Map<string,number>()
   const optima = new Map<string,number>()
   let approximate = false
   for (const objective of objectives) {
-    const model = {variables,constraints,objective}
+    const model = {variables,constraints,objective,binaries:objective==='forges'?switches:undefined}
     let result = solve(model,{precision:1e-10})
     // YALPS rounds the objective. Fixing a rounded-up optimum as an exact
     // equality can make a later pass infeasible for fractional capacities.
@@ -518,12 +568,27 @@ function optimize(nodes: Node[], edges: Edge[], plan?:Projection) {
       break
     }
     values = new Map(result.variables)
+    if(objective==='forges') for(const id of switches)
+      bound({equal:Math.round(values.get(id)??0)},[[variables[id],1]])
     optima.set(objective,result.result)
     constraints[objective] = {equal:result.result}
   }
+  const streams=edges.map(e=>{
+    const sent:Rates={},received:Rates={}
+    let changes=0
+    for(const [feed] of portions[e.index]) {
+      const rate=Math.max(0,values.get(e.materials.size===1?'edge'+e.index:'part'+e.index+feed)??0)
+      sent[feed]=rate
+      for(const [item,share] of Object.entries(e.yields.get(feed)!)) {
+        if(rate*share>EPS) add(received,item,Math.round(rate*share*1e10)/1e10)
+        if(item!==feed) changes+=rate*share
+      }
+    }
+    return {sent,received,changes}
+  })
   return {
-    approximate, iterations, cyclic,
-    changes:edges.map(e=>converted.has(e.index)?Math.max(0,values.get('convert'+e.index)??0):undefined),
+    approximate, iterations, cyclic,streams,
+    changes:streams.map((v,i)=>edges[i].hits.length?v.changes:undefined),
     flow:edges.map(e => Math.min(plan?Infinity:e.cap.max,Math.max(0,values.get('edge'+e.index) ?? 0))),
     loads:Object.fromEntries(jobs.flatMap(n => {
       const value = values.get('load'+n.id)
@@ -589,8 +654,8 @@ function diagnostics(nodes: Node[], edges: Edge[], flow: number[], loads: Rates,
         }
       }
     }
-    const conversion=edges[index].converted
-    return {...cap,converted:conversion && {index:conversion.index,product:conversion.product},saturated:saturated[index],bottleneck,reasons,item,mixed:materials.size>1,materials:[...materials],
+    const conversion=edges[index].hits[0]
+    return {...cap,results:[...edges[index].results],converted:conversion && {index:conversion.index,product:conversion.product},saturated:saturated[index],bottleneck,reasons,item,mixed:materials.size>1&&!item,materials:[...materials],
       spare:extra(index),backedUp:!!item && !flow[index] && spare.has(from)}
   })
 
@@ -618,13 +683,13 @@ function diagnostics(nodes: Node[], edges: Edge[], flow: number[], loads: Rates,
     }
   }
   const mixed = new Set(nodes.filter(n => n.building.kind === 'merger' &&
-    new Set(n.incoming.flatMap(i => [...edges[i].materials])).size > 1).map(n => n.id))
+    n.outgoing.some(i=>edges[i].materials.size>1 && !edges[i].item)).map(n => n.id))
   return {constraints, nodeIssues, mixed, backpressure:new Set([...pressure].map(n => n.id))}
 }
 
 export function solveFactory(buildings: Map<string,Building>, links: Link[], tech: Technology = presets.II,
   active = new Set(buildings.keys()),
-  baseGeneration = 0, demand = 0, rawCaps?:Rates,gates=new Set<number>()) {
+  baseGeneration = 0, demand = 0, rawCaps?:Rates,gates=new Set<number>(),equilibrium=true) {
   const {nodes,edges,partners} = graph(buildings,links,tech,active)
   for(const i of gates) {
     const edge=edges[i]
@@ -633,9 +698,18 @@ export function solveFactory(buildings: Map<string,Building>, links: Link[], tec
     edge.to={...edge.to,active:true,incoming:[i]}
   }
   for(const n of nodes) n.rawCaps=rawCaps
-  const projectionIssues=assignMaterials(nodes,edges)
   const jobs = nodes.filter(n => n.recipe && n.active)
-  let {flow,loads,changes,approximate,iterations,cyclic} = optimize(nodes,edges)
+  const forges=jobs.filter(n=>n.recipe!.projector)
+  function resolve(network={nodes,edges}) {
+    const {nodes,edges}=network
+    const initial=assignMaterials(nodes,edges)
+    const supply=optimize(nodes,edges)
+    const running=new Set(forges.filter(n=>supply.loads[n.id]>=1-EPS).map(n=>n.id))
+    if(!running.size) return {...initial,...supply}
+    const projection=assignMaterials(nodes,edges,running,equilibrium)
+    return {...projection,...optimize(nodes,edges,undefined,running)}
+  }
+  let {flow,loads,changes,approximate,iterations,cyclic,fields,issues:projectionIssues,streams}=resolve()
   // A reactor cannot run unless a matching vaporizer is running at full load.
   const emitters=jobs.filter(n=>n.recipe!.environment)
   // Recheck after each shutdown, since a stopped consumer can change fuel flow.
@@ -645,7 +719,7 @@ export function solveFactory(buildings: Map<string,Building>, links: Link[], tec
       v.recipe!.environment===n.recipe!.gasEnv && gasCoverage(position(v.id),n.id,n.building)==='full'))
     if(!stopped.length) break
     for(const n of stopped) n.active=false
-    ;({flow,loads,changes,approximate,iterations,cyclic}=optimize(nodes,edges))
+    ;({flow,loads,changes,approximate,iterations,cyclic,fields,issues:projectionIssues,streams}=resolve())
   }
   const generation = jobs.reduce((sum,n) => sum + (n.recipe!.powerGeneration ?? 0)*(loads[n.id] ?? 0),baseGeneration)
   const power = demand-generation
@@ -655,11 +729,14 @@ export function solveFactory(buildings: Map<string,Building>, links: Link[], tec
     const passive=new Set([...active].filter(id=>isGridIndependent(buildings.get(id)!.kind)))
     const backup=graph(buildings,links,tech,passive)
     for(const n of backup.nodes) n.rawCaps=rawCaps
-    assignMaterials(backup.nodes,backup.edges)
-    const result=optimize(backup.nodes,backup.edges)
+    const result=resolve(backup)
     flow=result.flow
-    changes=edges.map(()=>0)
+    changes=result.changes
     loads=result.loads
+    fields=result.fields
+    projectionIssues=result.issues
+    streams=result.streams
+    assignMaterials(nodes,edges,new Set(forges.filter(n=>loads[n.id]).map(n=>n.id)),equilibrium)
     approximate ||= result.approximate
     iterations+=result.iterations
   }
@@ -686,39 +763,40 @@ export function solveFactory(buildings: Map<string,Building>, links: Link[], tec
       for (const item of Object.keys(n.inputs)) {
         if (mode(item) !== 'pipe') continue
         const pipes = n.incoming.filter(i => edges[i].link.to.mode === 'pipe' && edges[i].item === item)
-        // A forge cannot demand fuel until a feed belt crosses its projection.
-        // Still report an absent pipe or a different gas while it waits.
-        if (pipes.length && projectionIssues.has(n.id)) continue
         if (!pipes.some(i => flow[i] > EPS)) missing.push({item,connected:pipes.length > 0})
       }
       if (missing.length) missingFluids.set(n.id,missing)
-      nominal[n.id] = {inputs:n.recipe.projector?totals(n.recipe.inputs):n.inputs, outputs:n.recipe.projector?totals(n.recipe.outputs):n.outputs, maxLoad:n.maxLoad, active:n.active}
+      nominal[n.id] = {inputs:{...n.inputs}, outputs:{...n.outputs}, maxLoad:n.maxLoad, active:n.active}
       const actual = (r: Rates) => Object.fromEntries(Object.entries(r).map(([k,v]) => [k,v*(loads[n.id] ?? 0)]))
       machineRates[n.id] = {inputs:actual(n.inputs), outputs:actual(n.outputs)}
     }
   }
-  for (const {from,to,item,index,converted} of edges) {
+  for (const {from,to,item,index,hits} of edges) {
     const rate = flow[index]
     if (!item || !rate) continue
-    const changed=converted?Math.min(rate,changes[index]??rate):0
-    if(converted) for(const n of converted.participants) {
-      const share=changed/converted.participants.length
-      add(machineRates[n.id].inputs,converted.feed,share)
-      add(machineRates[n.id].outputs,converted.product,share)
+    for(const {product,field,fraction} of hits) {
+      const feed=family.get(product)!
+      const share=(streams[index].sent[feed]??0)*fraction/field.ids.length
+      for(const id of field.ids) {
+        add(machineRates[id].inputs,feed,share)
+        add(machineRates[id].outputs,product,share)
+        const max=edges[index].cap.max*fraction/field.ids.length
+        add(nominal[id].inputs,feed,max)
+        add(nominal[id].outputs,product,max)
+      }
     }
     if (role(from) === 'source') add(drawn,from.id,rate)
     const {link}=edges[index]
     for(const p of [link.from,link.to]) if(partners.has(p.id)) add(drawn,p.id,rate)
     if (role(to) === 'sink' && !gates.has(index)) {
-      if(converted&&changed>EPS) add(exports[to.id],converted.product,changed)
-      if(rate-changed>EPS) add(exports[to.id],item,rate-changed)
+      for(const [m,value] of Object.entries(streams[index].received)) add(exports[to.id],m,value)
       if(!isCore(buildings.get(to.id)?.kind)) add(drawn,to.id,rate)
     }
   }
   function project() {
-    if (power > EPS || approximate) return {flow,loads,approximate}
-    return optimize(nodes,edges,{flow,loads})
+    if (power > EPS || approximate) return {flow,loads,streams,approximate}
+    return optimize(nodes,edges,{flow,loads,streams},new Set(forges.filter(n=>loads[n.id]).map(n=>n.id)))
   }
-  return {flow, changes, loads, drawn, sourceLimits, supplies, exports, machineRates, nominal, missingFluids, projectionIssues, project, generation, demand, power, approximate, iterations, partners,
+  return {flow, changes, streams, fields, loads, drawn, sourceLimits, supplies, exports, machineRates, nominal, missingFluids, projectionIssues, project, generation, demand, power, approximate, iterations, partners,
     ...diagnostics(nodes,edges,flow,loads,cyclic)}
 }
